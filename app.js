@@ -67,7 +67,7 @@ function animateHero(){
     if(k<1)heroAnim=requestAnimationFrame(step)};
   heroAnim=requestAnimationFrame(step);
 }
-const navItems=[["hoje","⌂","Hoje"],["caixinhas","▦","Caixinhas"],["extrato","≡","Extrato"],["revisao","✓","Revisão"]];
+const navItems=[["hoje","⌂","Hoje"],["assistente","◉","Assistente"],["caixinhas","▦","Caixinhas"],["extrato","≡","Extrato"],["revisao","✓","Revisão"]];
 function renderNav(){
   const html=navItems.map(([id,icon,label])=>`<button type="button" data-view="${id}" class="${view===id?"active":""}"><span>${icon}</span>${label}</button>`).join("");
   $("#sideNav").innerHTML=html;
@@ -121,6 +121,7 @@ function renderHoje(){
       <h3>Posso comprar um teste?</h3>
       <p class="muted">Semáforo com a sua regra: grana em mãos, contas pagas, reserva separada e teto do mês.</p>
       <button class="primary" type="button" id="canTest">Conferir agora</button>
+      <button class="secondary assistant-open" type="button" id="openAssistant">Perguntar ao assistente</button>
     </section>
   </div>
  </div>`;
@@ -137,6 +138,7 @@ function renderHoje(){
  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>quick(b.dataset.quick));
  document.querySelectorAll("[data-line]").forEach(b=>b.onclick=()=>lineDetail(b.dataset.line));
  $("#canTest").onclick=canTest;
+ $("#openAssistant").onclick=()=>{view="assistente";render()};
  animateHero();
 }
 function lineDetail(area){
@@ -185,6 +187,173 @@ function lineDetail(area){
     <div class="actions"><button class="secondary" id="vakCost">Custo do Vakaaly</button><button class="primary" id="vakIncome">Receita do Vakaaly</button></div>`);
    $("#vakCost").onclick=()=>entryForm({kind:"expense",area:"vakaaly",category:"Custo do Vakaaly"});
    $("#vakIncome").onclick=()=>entryForm({kind:"income",area:"vakaaly",category:"Receita do Vakaaly"});
+ }
+}
+/* Assistente sem IA: regra e cálculo sobre os lançamentos reais deste navegador. */
+let assistantMessages=[];
+let assistantTestValue="";
+function assistantData(){
+ const t=totals();
+ const unpaid=t.billsDue.filter(b=>!state.paid[curMonth()+":"+b.id]);
+ const unpaidTotal=sum(unpaid.map(b=>({amount:b.amount})));
+ const reserve=state.boxes.reserva||0, giro=state.boxes.giro||0;
+ const reserveGoal=t.billsTotal*3;
+ const testAvg=state.settings.testAvg||0;
+ const caixaGoal=testAvg*5;
+ const cap=state.settings.testCap||0;
+ const capLeft=Math.max(0,cap-t.testSpend);
+ const missing=[];
+ if(t.income<=0)missing.push("lançar a renda do mês");
+ if(!t.billsDue.length)missing.push("cadastrar as contas fixas");
+ return{t,unpaid,unpaidTotal,reserve,giro,reserveGoal,testAvg,caixaGoal,cap,capLeft,missing};
+}
+function assistantRows(d,extra=[]){
+ return [
+  ["Sobra segura do mês",money(d.t.safe)],
+  ["Contas fixas do mês",money(d.t.billsTotal)],
+  ["Contas ainda em aberto",d.unpaid.length?`${money(d.unpaidTotal)} (${d.unpaid.map(b=>esc(b.name)).join(", ")})`:money(0)],
+  ["Reserva",d.reserveGoal?`${money(d.reserve)} de ${money(d.reserveGoal)}`:money(d.reserve)],
+  ["Caixa de testes",d.caixaGoal?`${money(d.giro)} de ${money(d.caixaGoal)}`:money(d.giro)],
+  ...extra
+ ];
+}
+function missingAnswer(d,question){
+ return{level:"amber",label:"Âmbar · falta dado",title:"Ainda não dá para responder com segurança.",
+  body:`Para não inventar número, primeiro precisa ${d.missing.join(" e ")}. Com isso lançado, eu respondo usando a sobra, as contas, a reserva e a caixa reais deste mês.`,
+  rows:assistantRows(d),next:"Lance a renda pelo atalho Renda e cadastre as contas em Casa. Depois pergunte de novo."};
+}
+function evaluateAssistantTest(price){
+ const d=assistantData(), after=d.t.safe-price;
+ const rows=assistantRows(d,[["Teste que você quer comprar","− "+money(price)],["Sobra depois da compra",money(after)],["Teto de testes restante",money(d.capLeft)]]);
+ if(d.missing.length)return missingAnswer(d);
+ if(after<0)return{level:"red",label:"Vermelho · não compra",title:"Não. Esse teste deixa a sobra negativa.",
+  body:`A sobra segura já desconta contas fixas e valores guardados. Comprando por <strong>${money(price)}</strong>, ela cai para <strong>${money(after)}</strong>. Teste nenhum vale furar o mês.`,
+  rows,next:`Espera entrar renda nova ou escolha um teste de até ${money(Math.max(0,d.t.safe))} sem deixar a sobra negativa.`};
+ if(price>d.giro||price>d.capLeft){
+  const reasons=[];
+  if(price>d.giro)reasons.push(`faltam ${money(price-d.giro)} na caixa de testes`);
+  if(price>d.capLeft)reasons.push(`passa ${money(price-d.capLeft)} do teto restante do mês`);
+  return{level:"amber",label:"Âmbar · espera",title:"Espera. A sobra aguenta, mas a regra não fecha.",
+   body:`Depois da compra sobrariam <strong>${money(after)}</strong>, porém ${reasons.join(" e ")}. Pagar a diferença do bolso do mês é o que a caixa e o teto existem para evitar.`,
+   rows,next:price>d.giro?`Junta mais ${money(price-d.giro)} na caixa antes de comprar.`:"Espera o próximo mês ou revisa o teto conscientemente em Ajustar plano."};
+ }
+ if(d.reserve<=0)return{level:"amber",label:"Âmbar · espera",title:"Espera. A reserva está zerada.",
+  body:`O teste cabe na sobra e na caixa, mas não há reserva separada. Comprar agora aumenta a pressão sobre a próxima conta.`,
+  rows,next:"Separa uma reserva primeiro, mesmo que pequena, e pergunta de novo."};
+ return{level:"green",label:"Verde · pode comprar",title:"Pode comprar. Cabe no mês, na caixa e no teto.",
+  body:`Depois da compra a sobra fica em <strong>${money(after)}</strong>, a caixa cobre o teste e a reserva de <strong>${money(d.reserve)}</strong> não é tocada. Comprar cabe; o resultado do teste ninguém promete.`,
+  rows,next:"Compra pela caixa, registra o custo e segue o plano. Se reprovar, é custo de aquisição planejado."};
+}
+function assistantAnswer(kind,price){
+ const d=assistantData();
+ if(kind==="teste")return evaluateAssistantTest(price);
+ if(d.missing.length)return missingAnswer(d);
+ if(kind==="semana"){
+  if(d.t.safe<=0)return{level:"red",label:"Vermelho · segura o gasto",title:"Essa semana, o teto é zero.",
+   body:`A sobra segura está em <strong>${money(d.t.safe)}</strong> para <strong>${d.t.daysLeft} dias</strong> restantes. Qualquer gasto novo aprofunda o buraco.`,
+   rows:assistantRows(d,[["Dias restantes",String(d.t.daysLeft)],["Ritmo por dia",money(d.t.perDay)+"/dia"]]),
+   next:"Corta o gasto não essencial e lança qualquer renda que entrar antes de liberar novo teto."};
+  const days=Math.min(7,d.t.daysLeft), teto=d.t.perDay*days;
+  return{level:"green",label:"Verde · dentro do ritmo",title:`Até ${money(teto)} nos próximos ${days} dias.`,
+   body:`A conta é sobra segura <strong>${money(d.t.safe)}</strong> dividida por <strong>${d.t.daysLeft} dias</strong>, vezes ${days} dias. Ritmo de <strong>${money(d.t.perDay)}/dia</strong>, sem apertar o fim do mês.`,
+   rows:assistantRows(d,[["Dias restantes",String(d.t.daysLeft)],["Ritmo por dia",money(d.t.perDay)+"/dia"],["Teto do período",money(teto)]]),
+   next:"Dia que gastar menos, guarda a diferença. Dia que passar, compensa no seguinte."};
+ }
+ if(kind==="reserva"){
+  const falta=Math.max(0,d.reserveGoal-d.reserve);
+  const meses=d.t.billsTotal?(d.reserve/d.t.billsTotal):0;
+  const level=d.reserve>=d.reserveGoal?"green":d.reserve>0?"amber":"red";
+  return{level,label:level==="green"?"Verde · meta batida":level==="amber"?"Âmbar · quase lá":"Vermelho · sem reserva",
+   title:level==="green"?"Reserva segura: meta de 3 meses batida.":level==="amber"?"Segura para emergência, mas ainda não bate 3 meses.":"Reserva zerada. Isso pede ação antes de teste novo.",
+   body:`Você tem <strong>${money(d.reserve)}</strong>, cobrindo <strong>${meses.toFixed(1).replace(".",",")} meses</strong> das contas fixas de <strong>${money(d.t.billsTotal)}</strong>. A meta de 3 meses é <strong>${money(d.reserveGoal)}</strong>${falta?` e faltam <strong>${money(falta)}</strong>`:""}.`,
+   rows:assistantRows(d,[["Tempo que a reserva cobre",meses.toFixed(1).replace(".",",")+" meses"],["Falta para a meta",money(falta)]]),
+   next:falta?`Mantém o aporte até fechar ${money(falta)}. Reserva é emergência; teste se paga com a caixa.`:"Mantém a reserva intocada e direciona o excedente para caixa ou gasto planejado."};
+ }
+ if(kind==="caixa"){
+  if(!d.testAvg)return{level:"amber",label:"Âmbar · falta dado",title:"Falta o valor médio de um teste.",
+   body:"Sem esse valor em Ajustar plano, não dá para calcular a caixa de 5 testes sem inventar número.",
+   rows:assistantRows(d),next:"Informe o valor médio de um teste em Revisão → Ajustar plano."};
+  const falta=Math.max(0,d.caixaGoal-d.giro), cobre=Math.floor(d.giro/d.testAvg);
+  const level=falta===0?"green":d.giro>0?"amber":"red";
+  return{level,label:level==="green"?"Verde · caixa fechada":level==="amber"?"Âmbar · falta completar":"Vermelho · caixa zerada",
+   title:falta?`Faltam ${money(falta)} para a caixa de 5 testes.`:"Caixa de 5 testes completa.",
+   body:`A caixa tem <strong>${money(d.giro)}</strong> de <strong>${money(d.caixaGoal)}</strong>, cobrindo <strong>${Math.min(5,cobre)} de 5</strong> testes de <strong>${money(d.testAvg)}</strong>. Com a caixa fechada, reprovar vira reposição planejada, não aperto.`,
+   rows:assistantRows(d,[["Valor médio de um teste",money(d.testAvg)],["Testes cobertos",`${Math.min(5,cobre)} de 5`],["Falta para fechar",money(falta)]]),
+   next:falta?`Separa os próximos ${money(falta)} que entrarem para a caixa.`:"Mantém a reposição a cada compra para a caixa continuar cobrindo 5."};
+ }
+ if(kind==="saque"){
+  const faltaCaixa=Math.max(0,d.caixaGoal-d.giro), faltaReserva=Math.max(0,d.reserveGoal-d.reserve);
+  const complete=faltaCaixa===0&&faltaReserva===0;
+  return{level:complete?"green":"amber",label:complete?"Verde · pode gastar o excedente":"Âmbar · sacar pode, gastar tudo não",
+   title:complete?"Caixa e reserva completas. O excedente pode virar gasto.":"Sacar pode. Gastar tudo, não — saque não é salário.",
+   body:complete?"A ordem já foi cumprida: caixa de testes e reserva estão na meta. O que passar disso pode ser gasto sem culpa, sem tocar nas contas do mês.":`Saque de mesa é retorno do giro, não renda do mês. Ainda faltam <strong>${money(faltaCaixa)}</strong> para a caixa e <strong>${money(faltaReserva)}</strong> para a reserva. Gastar tudo agora volta a depender do próximo saque para comprar o próximo teste.`,
+   rows:assistantRows(d,[["Falta para a caixa",money(faltaCaixa)],["Falta para a reserva",money(faltaReserva)],["Ordem do saque","caixa → reserva → gasto"]]),
+   next:complete?"Registra o saque e usa só o excedente como gasto.":"Quando sacar: primeiro completa a caixa, depois reforça a reserva. Só o que sobrar vira gasto."};
+ }
+ return missingAnswer(d);
+}
+function askAssistant(kind,price){
+ const labels={teste:`Posso comprar esse teste de ${money(price)}?`,semana:"Quanto posso gastar essa semana?",reserva:"Minha reserva tá segura?",caixa:"Quanto falta pra caixa de 5 testes?",saque:"Posso sacar e gastar?"};
+ assistantMessages.push({question:labels[kind],answer:assistantAnswer(kind,price)});
+ renderAssistente(true);
+}
+function renderAssistente(scrollLast=false){
+ const d=assistantData();
+ if(!assistantTestValue)assistantTestValue=formatMoneyInput(d.testAvg||0);
+ const reservePct=d.reserveGoal?Math.min(100,d.reserve/d.reserveGoal*100):0;
+ const caixaPct=d.caixaGoal?Math.min(100,d.giro/d.caixaGoal*100):0;
+ $("#view-assistente").innerHTML=`
+ <div class="assistant-layout">
+  <section class="card assistant-numbers" aria-label="Teus números agora">
+   <span class="pill amber">Sem IA · regra local</span>
+   <h2>Teus números agora</h2>
+   <p class="muted small">${state.demo?"Demonstração ativa: estes são valores de exemplo.":"Calculado dos lançamentos reais deste navegador, no mês selecionado."}</p>
+   <div class="row"><span>Sobra segura</span><strong class="amount">${money(d.t.safe)}</strong></div>
+   <div class="row"><span>Contas em aberto</span><strong class="amount">${money(d.unpaidTotal)}</strong></div>
+   <div class="row"><span>Reserva</span><strong class="amount">${money(d.reserve)}${d.reserveGoal?" de "+money(d.reserveGoal):""}</strong></div>
+   <div class="progress" role="progressbar" aria-label="Reserva" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(reservePct)}"><i style="width:${reservePct}%"></i></div>
+   <div class="row"><span>Caixa de testes</span><strong class="amount">${money(d.giro)}${d.caixaGoal?" de "+money(d.caixaGoal):""}</strong></div>
+   <div class="progress" role="progressbar" aria-label="Caixa de testes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(caixaPct)}"><i style="width:${caixaPct}%"></i></div>
+   ${d.missing.length?`<p class="assistant-missing"><strong>Falta dado:</strong> ${esc(d.missing.join(" e "))}. Sem isso eu não invento resposta.</p>`:""}
+  </section>
+  <section class="assistant-chat" aria-label="Conversa com o assistente">
+   <div class="assistant-questions" role="group" aria-label="Perguntas prontas">
+    <button type="button" class="chip" data-assistant-q="teste">Posso comprar esse teste?</button>
+    <button type="button" class="chip" data-assistant-q="semana">Quanto posso gastar essa semana?</button>
+    <button type="button" class="chip" data-assistant-q="reserva">Minha reserva tá segura?</button>
+    <button type="button" class="chip" data-assistant-q="caixa">Quanto falta pra caixa de 5 testes?</button>
+    <button type="button" class="chip" data-assistant-q="saque">Posso sacar e gastar?</button>
+   </div>
+   <form class="card assistant-buy" id="assistantBuyForm" novalidate>
+    <div class="field"><label for="assistantTestPrice">Valor do teste que você quer comprar</label>
+    <input id="assistantTestPrice" class="money-field" inputmode="decimal" autocomplete="off" value="${esc(assistantTestValue)}"></div>
+    <button class="primary" id="assistantBuyBtn" type="submit">Posso comprar?</button>
+   </form>
+   <div class="assistant-messages" aria-live="polite">
+    ${assistantMessages.length?assistantMessages.map(m=>`
+     <div class="assistant-user">${esc(m.question)}</div>
+     <article class="assistant-answer ${m.answer.level}">
+      <p class="assistant-light"><i aria-hidden="true"></i>${esc(m.answer.label)}</p>
+      <h3>${esc(m.answer.title)}</h3><p>${m.answer.body}</p>
+      <div class="assistant-table">${m.answer.rows.map(([k,v])=>`<div class="row"><span>${k}</span><strong class="amount">${v}</strong></div>`).join("")}</div>
+      <div class="assistant-next"><strong>Próxima ação</strong><span>${esc(m.answer.next)}</span></div>
+     </article>`).join(""):`<section class="card empty"><div class="big">◉</div><h2>Pergunta antes de gastar</h2><p class="muted">Toque numa pergunta pronta. Eu respondo com farol, motivo, números usados e próxima ação — sem IA externa e sem promessa de lucro.</p></section>`}
+   </div>
+  </section>
+ </div>`;
+ bindMoneyInputs($("#view-assistente"));
+ const priceInput=$("#assistantTestPrice");
+ priceInput.addEventListener("input",()=>assistantTestValue=priceInput.value);
+ const validate=wireValidation([{input:priceInput,check:()=>moneyCheck(priceInput,{label:"Valor do teste"})}],$("#assistantBuyBtn"));
+ $("#assistantBuyForm").onsubmit=e=>{e.preventDefault();if(!validate(true))return;assistantTestValue=priceInput.value;askAssistant("teste",parseMoney(priceInput.value))};
+ document.querySelectorAll("[data-assistant-q]").forEach(b=>b.onclick=()=>{
+  const q=b.dataset.assistantQ;
+  if(q==="teste"){if(!validate(true)){priceInput.focus();return}assistantTestValue=priceInput.value;askAssistant("teste",parseMoney(priceInput.value))}
+  else askAssistant(q);
+ });
+ if(scrollLast){
+  const last=document.querySelector(".assistant-messages .assistant-answer:last-child");
+  last?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});
  }
 }
 function renderCaixinhas(){
@@ -315,7 +484,7 @@ function render(){
  $("#demoBanner").hidden=!state.demo;
  $("#privacyBtn").textContent=state.hidden?"Mostrar valores":"Ocultar valores";
  navItems.forEach(([id])=>$("#view-"+id).hidden=view!==id);
- ({hoje:renderHoje,caixinhas:renderCaixinhas,extrato:renderExtrato,revisao:renderRevisao}[view])();
+ ({hoje:renderHoje,assistente:renderAssistente,caixinhas:renderCaixinhas,extrato:renderExtrato,revisao:renderRevisao}[view])();
 }
 function openDrawer(){
  document.body.classList.add("drawer-open");
@@ -684,8 +853,8 @@ $("#fab").onclick=()=>{
  </div>`);
  document.querySelectorAll("[data-fab]").forEach(b=>b.onclick=()=>quick(b.dataset.fab));
 };
-$("#prevMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};
-$("#nextMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};
+$("#prevMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()-1);assistantMessages=[];render()};
+$("#nextMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()+1);assistantMessages=[];render()};
 $("#privacyBtn").onclick=()=>{state.hidden=!state.hidden;save();render()};
 function confirmReset(){
  openSheet("Começar do zero?",`
