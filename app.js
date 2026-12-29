@@ -44,6 +44,27 @@ function totals(){
   const expenseOther=expense-expenseCasa-expenseMesas-vakaalyOut;
   return{es,income,expense,incomeCasa,expenseCasa,expenseMesas,expenseOther,billsDue,billsTotal,billsPaid,saved,safe,daysLeft,perDay:safe/daysLeft,testSpend,funded,vakaalyIn,vakaalyOut};
 }
+function monthProgress(){
+  const now=new Date(), dim=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();
+  if(curMonth()<localISO(now).slice(0,7))return 100;
+  if(curMonth()>localISO(now).slice(0,7))return 0;
+  return Math.min(100,now.getDate()/dim*100);
+}
+let lastHeroValue=null, heroAnim=null;
+function animateHero(){
+  const el=document.querySelector("#heroValue"); if(!el)return;
+  const target=Number(el.dataset.value||0);
+  if(state.hidden||matchMedia("(prefers-reduced-motion: reduce)").matches){el.textContent=money(target);lastHeroValue=target;return}
+  const from=lastHeroValue===null?0:lastHeroValue;
+  lastHeroValue=target;
+  if(from===target){el.textContent=money(target);return}
+  cancelAnimationFrame(heroAnim);
+  const start=performance.now(), dur=650;
+  const step=now=>{const k=Math.min(1,(now-start)/dur), e=1-Math.pow(1-k,3);
+    el.textContent=BRL.format(from+(target-from)*e);
+    if(k<1)heroAnim=requestAnimationFrame(step)};
+  heroAnim=requestAnimationFrame(step);
+}
 const navItems=[["hoje","⌂","Hoje"],["caixinhas","▦","Caixinhas"],["extrato","≡","Extrato"],["revisao","✓","Revisão"]];
 function renderNav(){
   const html=navItems.map(([id,icon,label])=>`<button type="button" data-view="${id}" class="${view===id?"active":""}"><span>${icon}</span>${label}</button>`).join("");
@@ -72,12 +93,14 @@ function renderHoje(){
  $("#view-hoje").innerHTML=`
  <div class="home-grid">
   <div>
-   <section class="hero" aria-label="Sobra segura">
+   <section class="hero ${t.safe<0?"neg":""}" aria-label="Sobra segura">
     <div class="hero-label">Sobra segura do mês</div>
-    <div class="hero-value">${money(t.safe)}</div>
-    <div class="hero-sub">≈ ${money(t.perDay)} por dia nos próximos ${t.daysLeft} dias</div>
-    <div class="rhythm"><i style="width:${t.income?Math.max(0,Math.min(100,t.safe/t.income*100)):0}%"></i></div>
+    <div class="hero-value" id="heroValue" data-value="${t.safe}">${money(t.safe)}</div>
+    <div class="hero-sub">≈ <strong>${money(t.perDay)}</strong> por dia nos próximos ${t.daysLeft} dias</div>
+    <div class="rhythm" aria-hidden="true"><i style="width:${t.income?Math.max(0,Math.min(100,t.safe/t.income*100)):0}%"></i></div>
     <div class="hero-meta"><span>Entrou ${money(t.income)}</span><span>Contas ${money(t.billsTotal)}</span></div>
+    <div class="month-progress" aria-hidden="true"><i style="width:${monthProgress()}%"></i></div>
+    <div class="hero-meta"><span>Mês ${Math.round(monthProgress())}% percorrido</span><span>${t.daysLeft} dia${t.daysLeft>1?"s":""} restantes</span></div>
     <button class="link-btn" type="button" id="howSafe">Como cheguei aqui</button>
    </section>
    <div class="exception ${ex.ok?"ok":""}"><span class="dot"></span><p><strong>${ex.title}</strong><br><small>${ex.sub}</small></p></div>
@@ -112,6 +135,7 @@ function renderHoje(){
  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>quick(b.dataset.quick));
  document.querySelectorAll("[data-line]").forEach(b=>b.onclick=()=>lineDetail(b.dataset.line));
  $("#canTest").onclick=canTest;
+ animateHero();
 }
 function lineDetail(area){
  const t=totals();
@@ -415,4 +439,29 @@ function confirmReset(){
  $("#doReset").onclick=()=>{pushUndo();state=blank();save();closeSheet();render();toast("Começando do zero",true)};
 }
 $("#clearDemo").onclick=confirmReset;
+function effectiveTheme(){
+  const saved=document.documentElement.dataset.theme;
+  if(saved==="dark"||saved==="light")return saved;
+  return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+}
+function syncThemeButtons(){
+  const dark=effectiveTheme()==="dark";
+  document.querySelectorAll(".theme-toggle").forEach(b=>{
+    if(b.classList.contains("theme-btn"))b.textContent=dark?"☀":"◐";
+    else b.textContent=dark?"Tema claro":"Tema escuro";
+    b.setAttribute("aria-pressed",String(dark));
+  });
+}
+document.querySelectorAll(".theme-toggle").forEach(b=>b.onclick=()=>{
+  const next=effectiveTheme()==="dark"?"light":"dark";
+  document.documentElement.dataset.theme=next;
+  try{localStorage.setItem("gestor-tema",next)}catch(e){}
+  syncThemeButtons();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",syncThemeButtons);
+syncThemeButtons();
 render();
+requestAnimationFrame(()=>setTimeout(()=>{
+  const sp=document.querySelector("#splash");
+  if(sp){sp.classList.add("done");setTimeout(()=>sp.remove(),480)}
+},matchMedia("(prefers-reduced-motion: reduce)").matches?0:520));
