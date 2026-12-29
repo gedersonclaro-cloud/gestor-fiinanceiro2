@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12263a">
+<meta name="description" content="Gestor Financeiro pessoal: Casa, Mesas e Vakaaly num HUD limpo e interativo.">
+<title>Gestor Financeiro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" aria-label="Navegação principal">
+    <div class="brand"><span class="brand-mark">G</span><div><strong>Gestor Financeiro</strong><small>Casa · Mesas · Vakaaly</small></div></div>
+    <nav class="side-nav" id="sideNav"></nav>
+    <div class="side-foot">
+      <button class="ghost-btn" id="privacyBtn" type="button">Ocultar valores</button>
+      <p>Dados só neste navegador.<br>Sem login, sem nuvem.</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow" id="todayLabel"></p>
+        <h1 id="viewTitle">Hoje</h1>
+      </div>
+      <div class="month-picker" aria-label="Mês">
+        <button type="button" id="prevMonth" aria-label="Mês anterior">‹</button>
+        <strong id="monthLabel"></strong>
+        <button type="button" id="nextMonth" aria-label="Próximo mês">›</button>
+      </div>
+    </header>
+
+    <div id="demoBanner" class="demo-banner" hidden>
+      <span><strong>Demonstração.</strong> Estes valores são exemplos, não são seus dados.</span>
+      <button type="button" id="clearDemo">Começar do zero</button>
+    </div>
+
+    <section id="view-hoje" class="view"></section>
+    <section id="view-caixinhas" class="view" hidden></section>
+    <section id="view-extrato" class="view" hidden></section>
+    <section id="view-revisao" class="view" hidden></section>
+  </main>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="Navegação"></nav>
+  <button class="fab" id="fab" type="button" aria-label="Lançar">+</button>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2 id="sheetTitle"></h2><button type="button" id="sheetClose" aria-label="Fechar">×</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastText"></span><button type="button" id="toastUndo">Desfazer</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
