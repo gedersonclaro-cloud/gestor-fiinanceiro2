@@ -68,7 +68,7 @@ function animateHero(){
 const navItems=[["hoje","⌂","Hoje"],["caixinhas","▦","Caixinhas"],["extrato","≡","Extrato"],["revisao","✓","Revisão"]];
 function renderNav(){
   const html=navItems.map(([id,icon,label])=>`<button type="button" data-view="${id}" class="${view===id?"active":""}"><span>${icon}</span>${label}</button>`).join("");
-  $("#sideNav").innerHTML=html; $("#bottomNav").innerHTML=html;
+  $("#sideNav").innerHTML=html;
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
 }
 function exception(t){
