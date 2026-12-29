@@ -353,3 +353,65 @@ body.scrolling .fab{transform:scale(.8);opacity:.82}
  .assistant-table .row{align-items:flex-start}
  .assistant-table .amount{white-space:normal;text-align:right}
 }
+
+/* Pacote Claude + ícones Lucide — 29/12/2026 */
+.lucide{width:20px;height:20px;flex:0 0 auto;vertical-align:-4px}
+.primary,.secondary,.danger,.ghost-btn,.mini-btn,.chip,.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary .lucide,.secondary .lucide,.danger .lucide{width:19px;height:19px}
+.side-nav button{display:flex;align-items:center;gap:11px}
+.side-nav button .nav-icon{display:grid;place-items:center;margin:0}
+.side-nav button .lucide{width:22px;height:22px}
+.menu-btn .lucide{width:26px;height:26px;color:#FFB21E}
+.theme-btn .lucide{width:22px;height:22px;color:#FFB21E}
+.month-picker button{display:grid;place-items:center}
+.month-picker .lucide{width:20px;height:20px}
+.drawer-close,.sheet-head button{display:grid;place-items:center}
+.drawer-close .lucide,.sheet-head button .lucide{width:22px;height:22px}
+.fab{display:grid;place-items:center}
+.fab .lucide{width:30px;height:30px;stroke-width:2.4}
+.quick span .lucide{width:21px;height:21px}
+.line-icon{display:grid;place-items:center}
+.line-icon .lucide{width:24px;height:24px}
+.exception-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--amber-soft);color:var(--amber);flex:0 0 auto}
+.exception.ok .exception-icon{background:var(--green-soft);color:var(--green)}
+.exception-icon .lucide{width:21px;height:21px}
+.check b .lucide{width:16px;height:16px}
+.entry-chevron{display:grid;place-items:center}
+.entry-chevron .lucide{width:21px;height:21px}
+.empty .big{display:grid;place-items:center;color:#FFB21E}
+.empty .big .lucide{width:44px;height:44px;stroke-width:1.7}
+.toast-check .lucide{width:16px;height:16px}
+.toast button{display:inline-flex;align-items:center;gap:7px}
+.toast button .lucide{width:16px;height:16px}
+.card h2 .lucide,.card h3 .lucide{color:#FFB21E;margin-right:8px}
+.demo-banner button{display:inline-flex;align-items:center;gap:7px}
+.demo-banner .lucide{width:17px;height:17px}
+.assistant-decisions{min-width:0}
+.assistant-forms{display:grid;gap:12px;margin-bottom:16px}
+.assistant-freshness,.assistant-backup{display:flex;gap:9px;align-items:flex-start;line-height:1.45}
+.assistant-freshness{border-left:4px solid var(--green);background:var(--green-soft);border-radius:0 12px 12px 0;padding:11px 13px;margin:14px 0 10px}
+.assistant-freshness.stale{border-left-color:#FFB21E;background:var(--amber-soft)}
+.assistant-freshness .lucide,.assistant-backup .lucide{width:19px;height:19px;margin-top:1px;color:var(--amber)}
+.assistant-confirm{width:100%}
+.assistant-backup{margin:12px 0}
+.assistant-question{display:flex;gap:8px;align-items:center;font-weight:800;color:var(--muted);margin:0 0 10px}
+.assistant-question .lucide{color:#FFB21E}
+.assistant-light .lucide{width:18px;height:18px}
+.assistant-answer{align-self:stretch;max-width:none;border-radius:18px}
+.loss-card{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0;background:var(--paper)}
+.loss-card.active{border-color:#FFB21E;background:var(--amber-soft)}
+.loss-card>div{flex:1;min-width:0}
+.loss-card p{margin:4px 0 0;line-height:1.45}
+.loss-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--surface2);color:var(--amber);flex:0 0 auto}
+.loss-icon .lucide{width:21px;height:21px}
+.loss-card .mini-btn{white-space:normal;text-align:center}
+@media (min-width:900px){
+ .assistant-forms{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .assistant-buy{grid-template-columns:1fr;align-items:stretch}
+ .assistant-buy .primary{width:100%;min-width:0}
+}
+@media (max-width:560px){
+ .loss-card{flex-wrap:wrap}
+ .loss-card .mini-btn{width:100%}
+ .assistant-questions .chip{flex:1 1 calc(50% - 9px);justify-content:flex-start}
+}
