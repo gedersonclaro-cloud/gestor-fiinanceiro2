@@ -69,7 +69,7 @@ const navItems=[["hoje","⌂","Hoje"],["caixinhas","▦","Caixinhas"],["extrato"
 function renderNav(){
   const html=navItems.map(([id,icon,label])=>`<button type="button" data-view="${id}" class="${view===id?"active":""}"><span>${icon}</span>${label}</button>`).join("");
   $("#sideNav").innerHTML=html;
-  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;closeDrawer();render()});
 }
 function exception(t){
   const unpaid=t.billsDue.filter(b=>!state.paid[curMonth()+":"+b.id]);
@@ -239,18 +239,36 @@ function renderRevisao(){
 function render(){
  renderNav();
  $("#viewTitle").textContent=navItems.find(n=>n[0]===view)[2];
- $("#todayLabel").textContent=capFirst(new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}));
  $("#monthLabel").textContent=capFirst(cursor.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}));
  $("#demoBanner").hidden=!state.demo;
  $("#privacyBtn").textContent=state.hidden?"Mostrar valores":"Ocultar valores";
  navItems.forEach(([id])=>$("#view-"+id).hidden=view!==id);
  ({hoje:renderHoje,caixinhas:renderCaixinhas,extrato:renderExtrato,revisao:renderRevisao}[view])();
 }
+function openDrawer(){
+ document.body.classList.add("drawer-open");
+ $("#drawerBackdrop").hidden=false;
+ $("#menuBtn").setAttribute("aria-expanded","true");
+ $("#menuBtn").setAttribute("aria-label","Fechar menu");
+ $("#drawerClose").focus();
+}
+function closeDrawer(){
+ const wasOpen=document.body.classList.contains("drawer-open");
+ document.body.classList.remove("drawer-open");
+ $("#drawerBackdrop").hidden=true;
+ $("#menuBtn").setAttribute("aria-expanded","false");
+ $("#menuBtn").setAttribute("aria-label","Abrir menu");
+ if(wasOpen&&matchMedia("(max-width:899px)").matches)$("#menuBtn").focus();
+}
+$("#menuBtn").onclick=()=>document.body.classList.contains("drawer-open")?closeDrawer():openDrawer();
+$("#drawerClose").onclick=closeDrawer;
+$("#drawerBackdrop").onclick=closeDrawer;
+matchMedia("(min-width:900px)").addEventListener?.("change",e=>{if(e.matches)closeDrawer()});
 function openSheet(title,html){$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheetBackdrop").hidden=false}
 function closeSheet(){$("#sheetBackdrop").hidden=true}
 $("#sheetClose").onclick=closeSheet;
 $("#sheetBackdrop").addEventListener("click",e=>{if(e.target.id==="sheetBackdrop")closeSheet()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeDrawer();closeSheet()}});
 function pushUndo(){undoState=JSON.stringify(state)}
 function toast(msg,canUndo=false){
  $("#toastText").textContent=msg; $("#toastUndo").hidden=!canUndo; $("#toast").hidden=false;
