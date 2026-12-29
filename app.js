@@ -3,7 +3,11 @@ const $=s=>document.querySelector(s);
 const KEY="gestor-financeiro-v1";
 const BRL=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const todayISO=()=>new Date().toISOString().slice(0,10);
+const pad2=n=>String(n).padStart(2,"0");
+const localISO=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const todayISO=()=>localISO(new Date());
+const capFirst=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const areaLabel=a=>({casa:"Casa",mesas:"Mesas",vakaaly:"Vakaaly",reserva:"Reserva"}[a]||a);
 const monthKey=d=>d.slice(0,7);
 let view="hoje", cursor=new Date(); cursor.setDate(1);
 let undoState=null, toastTimer=null;
@@ -15,7 +19,7 @@ function load(){try{return {...blank(),...JSON.parse(localStorage.getItem(KEY)||
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function money(v){return state.hidden?"R$ ••••":BRL.format(v||0)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function curMonth(){return cursor.toISOString().slice(0,7)}
+function curMonth(){return `${cursor.getFullYear()}-${pad2(cursor.getMonth()+1)}`}
 function monthEntries(){return state.entries.filter(e=>monthKey(e.date)===curMonth())}
 function sum(list){return list.reduce((a,e)=>a+Number(e.amount||0),0)}
 function totals(){
@@ -27,14 +31,18 @@ function totals(){
   const billsPaid=sum(billsDue.filter(b=>state.paid[curMonth()+":"+b.id]).map(b=>({amount:b.amount})));
   const saved=sum(es.filter(e=>e.kind==="save"));
   const safe=income-expense-billsTotal-saved;
-  const now=new Date(), sameMonth=curMonth()===now.toISOString().slice(0,7);
+  const now=new Date(), sameMonth=curMonth()===localISO(now).slice(0,7);
   const daysInMonth=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();
   const daysLeft=sameMonth?Math.max(1,daysInMonth-now.getDate()+1):daysInMonth;
   const testSpend=sum(es.filter(e=>e.area==="mesas"&&e.category==="Compra de teste"));
   const funded=sum(es.filter(e=>e.category==="Saque de Funded"));
   const vakaalyIn=sum(es.filter(e=>e.area==="vakaaly"&&e.kind==="income"));
   const vakaalyOut=sum(es.filter(e=>e.area==="vakaaly"&&e.kind==="expense"));
-  return{es,income,expense,billsDue,billsTotal,billsPaid,saved,safe,daysLeft,perDay:safe/daysLeft,testSpend,funded,vakaalyIn,vakaalyOut};
+  const incomeCasa=sum(es.filter(e=>e.area==="casa"&&e.kind==="income"));
+  const expenseCasa=sum(es.filter(e=>e.area==="casa"&&e.kind==="expense"));
+  const expenseMesas=sum(es.filter(e=>e.area==="mesas"&&e.kind==="expense"));
+  const expenseOther=expense-expenseCasa-expenseMesas-vakaalyOut;
+  return{es,income,expense,incomeCasa,expenseCasa,expenseMesas,expenseOther,billsDue,billsTotal,billsPaid,saved,safe,daysLeft,perDay:safe/daysLeft,testSpend,funded,vakaalyIn,vakaalyOut};
 }
 const navItems=[["hoje","⌂","Hoje"],["caixinhas","▦","Caixinhas"],["extrato","≡","Extrato"],["revisao","✓","Revisão"]];
 function renderNav(){
@@ -81,7 +89,7 @@ function renderHoje(){
    </div>
   </div>
   <div class="lines">
-    ${line("casa","C","Casa","Renda, contas e gastos",money(t.income-t.expense-t.billsTotal),`${money(t.billsPaid)} de contas pagas`)}
+    ${line("casa","C","Casa","Renda, contas e gastos da casa",money(t.incomeCasa-t.expenseCasa-t.billsTotal),`${money(t.billsPaid)} de contas pagas`)}
     ${line("mesas","M","Mesas","Testes, Funded e giro",money(state.boxes.giro),`caixa: ${caixaTestes} de 5 testes · teto ${Math.round(capPct)}%`)}
     ${line("vakaaly","V","Vakaaly","Projeto e assinantes",money(t.vakaalyIn-t.vakaalyOut),`${state.settings.subscribers} de ${state.settings.subscriberGoal} Premium`)}
     <section class="card">
@@ -93,7 +101,10 @@ function renderHoje(){
  </div>`;
  $("#howSafe").onclick=()=>openSheet("Como cheguei aqui",`
    <div class="row"><span>Renda do mês</span><strong class="amount pos">${money(t.income)}</strong></div>
-   <div class="row"><span>Gastos lançados</span><strong class="amount neg">− ${money(t.expense)}</strong></div>
+   <div class="row"><span>Gastos da Casa</span><strong class="amount neg">− ${money(t.expenseCasa)}</strong></div>
+   <div class="row"><span>Mesas (testes e taxas)</span><strong class="amount neg">− ${money(t.expenseMesas)}</strong></div>
+   <div class="row"><span>Custos do Vakaaly</span><strong class="amount neg">− ${money(t.vakaalyOut)}</strong></div>
+   ${t.expenseOther?`<div class="row"><span>Outros gastos</span><strong class="amount neg">− ${money(t.expenseOther)}</strong></div>`:""}
    <div class="row"><span>Contas fixas do mês</span><strong class="amount neg">− ${money(t.billsTotal)}</strong></div>
    <div class="row"><span>Guardado nas caixinhas</span><strong class="amount neg">− ${money(t.saved)}</strong></div>
    <div class="row"><span><strong>Sobra segura</strong></span><strong class="amount">${money(t.safe)}</strong></div>
@@ -106,11 +117,12 @@ function lineDetail(area){
  const t=totals();
  if(area==="casa"){
    openSheet("Casa",`
-    <div class="kpis"><div class="kpi">Renda<strong>${money(t.income)}</strong></div><div class="kpi">Gastos<strong>${money(t.expense)}</strong></div><div class="kpi">Contas<strong>${money(t.billsTotal)}</strong></div></div>
+    <div class="kpis"><div class="kpi">Renda da Casa<strong>${money(t.incomeCasa)}</strong></div><div class="kpi">Gastos da Casa<strong>${money(t.expenseCasa)}</strong></div><div class="kpi">Contas<strong>${money(t.billsTotal)}</strong></div></div>
+    <p class="muted small">Só Casa aqui. Teste de mesa e custo do Vakaaly ficam nas linhas deles, sem dupla contagem.</p>
     <h3 style="margin-top:22px">Contas fixas</h3>
-    ${t.billsDue.length?t.billsDue.map(b=>`<div class="row"><span><strong>${esc(b.name)}</strong><br><small class="muted">vence dia ${b.dueDay}</small></span><span><strong class="amount">${money(b.amount)}</strong> <button class="secondary" data-pay="${b.id}">${state.paid[curMonth()+":"+b.id]?"Paga ✓":"Marcar paga"}</button></span></div>`).join(""):`<p class="muted">Nenhuma conta fixa cadastrada.</p>`}
+    ${t.billsDue.length?t.billsDue.map(b=>`<div class="row"><span><strong>${esc(b.name)}</strong><br><small class="muted">vence dia ${b.dueDay}</small></span><span><strong class="amount">${money(b.amount)}</strong> <button class="secondary ${state.paid[curMonth()+":"+b.id]?"paid":""}" data-pay="${b.id}" aria-pressed="${!!state.paid[curMonth()+":"+b.id]}">${state.paid[curMonth()+":"+b.id]?"Paga ✓ · reabrir":"Marcar paga"}</button></span></div>`).join(""):`<p class="muted">Nenhuma conta fixa cadastrada.</p>`}
     <div class="actions"><button class="secondary" id="addBill">Nova conta fixa</button><button class="primary" id="goExtrato">Ver extrato</button></div>`);
-   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{const k=curMonth()+":"+b.dataset.pay;state.paid[k]=!state.paid[k];save();closeSheet();render();toast(state.paid[k]?"Conta marcada como paga":"Conta reaberta")});
+   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{const k=curMonth()+":"+b.dataset.pay;state.paid[k]=!state.paid[k];save();render();lineDetail("casa");toast(state.paid[k]?"Conta marcada como paga":"Conta reaberta")});
    $("#addBill").onclick=addBill; $("#goExtrato").onclick=()=>{closeSheet();view="extrato";render()};
  }
  if(area==="mesas"){
@@ -160,9 +172,9 @@ function renderExtrato(){
  if(!es.length){$("#view-extrato").innerHTML=`<section class="card empty"><div class="big">≡</div><h2>Nada lançado neste mês</h2><p class="muted">Toque no + e lance em poucos segundos.</p><button class="primary" onclick="document.querySelector('#fab').click()">Lançar agora</button></section>`;return}
  let html="",last="";
  for(const e of es){
-  if(e.date!==last){last=e.date;html+=`<h3 class="day-title">${new Date(e.date+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}</h3>`}
+  if(e.date!==last){last=e.date;html+=`<h3 class="day-title">${capFirst(new Date(e.date+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}))}</h3>`}
   html+=`<div class="card" style="padding:6px 18px;margin-bottom:10px"><div class="row">
-   <span><strong>${esc(e.description||e.category)}</strong><br><small class="muted">${esc(e.category)} · ${esc(e.area)}</small></span>
+   <span><strong>${esc(e.description||e.category)}</strong><br><small class="muted">${esc(e.category)} · ${esc(areaLabel(e.area))}</small></span>
    <span><strong class="amount ${e.kind==="income"?"pos":"neg"}">${e.kind==="income"?"+":"−"} ${money(e.amount)}</strong>
    <button class="secondary" data-del="${e.id}" aria-label="Apagar lançamento">Apagar</button></span></div></div>`;
  }
@@ -189,20 +201,22 @@ function renderRevisao(){
   </section>
   <section class="card"><h2>Dados</h2><p class="muted">Tudo fica no localStorage deste navegador. Trocar de aparelho ou limpar o navegador apaga os dados se não houver backup.</p>
    <div class="actions"><button class="secondary" id="demoBtn" type="button">Ver demonstração</button><button class="secondary" id="importBtn" type="button">Importar backup</button></div>
+   <div class="actions"><button class="secondary" id="resetBtn" type="button">Apagar tudo e começar do zero</button></div>
    <input type="file" id="importFile" accept="application/json" hidden>
   </section>
   <section class="card"><h2>Como usar bem</h2><p class="muted">Lance a renda quando cair, marque contas pagas, guarde antes de gastar e só compre teste com o semáforo verde. O HUD mostra uma decisão por vez; o detalhe abre no toque.</p></section>
  </div>`;
  $("#settingsBtn").onclick=settingsForm;
  $("#demoBtn").onclick=loadDemo;
+ $("#resetBtn").onclick=confirmReset;
  $("#importBtn").onclick=()=>$("#importFile").click();
  $("#importFile").onchange=importJson;
 }
 function render(){
  renderNav();
  $("#viewTitle").textContent=navItems.find(n=>n[0]===view)[2];
- $("#todayLabel").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
- $("#monthLabel").textContent=cursor.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ $("#todayLabel").textContent=capFirst(new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}));
+ $("#monthLabel").textContent=capFirst(cursor.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}));
  $("#demoBanner").hidden=!state.demo;
  $("#privacyBtn").textContent=state.hidden?"Mostrar valores":"Ocultar valores";
  navItems.forEach(([id])=>$("#view-"+id).hidden=view!==id);
@@ -237,12 +251,16 @@ function entryForm(pref={}){
    <div class="actions"><button type="button" class="secondary" id="cancelForm">Cancelar</button><button class="primary">Salvar</button></div>
   </form>`);
  let category=pref.category||cats[0];
- document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b))});
+ const kindFor=c=>c==="Receita do Vakaaly"||c==="Saque de Funded"?"income":c==="Custo do Vakaaly"||c==="Compra de teste"?"expense":pref.kind;
  const amountInput=document.querySelector("[name=amount]");
- amountInput.oninput=()=>{const v=parseMoney(amountInput.value);const t=totals();const next=pref.kind==="income"?t.safe+v:t.safe-v;$("#preview").textContent=v?`Sobra segura vira ${money(next)}.`:""};
+ const updPreview=()=>{const v=parseMoney(amountInput.value);const t=totals();const next=kindFor(category)==="income"?t.safe+v:t.safe-v;
+  $("#preview").textContent=v?`Sobra segura vira ${money(next)}.`:"";
+  $("#sheetTitle").textContent=kindFor(category)==="income"?"Lançar renda":"Lançar gasto";};
+ document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));updPreview()});
+ amountInput.oninput=updPreview;
  $("#cancelForm").onclick=closeSheet;
  $("#entryForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const amount=parseMoney(f.get("amount"));if(!amount)return;
-  pushUndo();state.demo=false;state.entries.push({id:uid(),kind:pref.kind,area:pref.area||"casa",category,description:f.get("description"),date:f.get("date")||todayISO(),amount});
+  pushUndo();state.demo=false;state.entries.push({id:uid(),kind:kindFor(category),area:pref.area||"casa",category,description:f.get("description"),date:f.get("date")||todayISO(),amount});
   save();closeSheet();render();toast("Lançado",true)};
 }
 function parseMoney(v){return Math.abs(Number(String(v).replace(/\./g,"").replace(",","."))||0)}
@@ -254,42 +272,58 @@ function addBill(){
   <div class="actions"><button type="button" class="secondary" id="cancelBill">Cancelar</button><button class="primary">Salvar conta</button></div></form>`);
  $("#cancelBill").onclick=closeSheet;
  $("#billForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);pushUndo();
-  state.bills.push({id:uid(),name:f.get("name"),amount:parseMoney(f.get("amount")),dueDay:Number(f.get("dueDay")||10),active:true});
+  state.demo=false;state.bills.push({id:uid(),name:f.get("name"),amount:parseMoney(f.get("amount")),dueDay:Number(f.get("dueDay")||10),active:true});
   save();closeSheet();render();toast("Conta fixa cadastrada",true)};
 }
 function canTest(){
- const t=totals(), price=state.settings.testAvg||0;
- const checks=[
-  [t.income>0,"Grana em mãos","Renda lançada neste mês"],
-  [t.billsDue.every(b=>state.paid[curMonth()+":"+b.id]),"Contas pagas","Todas as contas fixas marcadas"],
-  [state.boxes.reserva>0,"Reserva separada","Caixinha de reserva com valor"],
-  [t.testSpend+price<=state.settings.testCap,"Dentro do teto",`${money(t.testSpend)} + ${money(price)} de ${money(state.settings.testCap)}`],
-  [t.safe-price>=0,"Sobra continua positiva",`Depois da compra: ${money(t.safe-price)}`]];
- const green=checks.every(c=>c[0]);
  openSheet("Posso comprar um teste?",`
-  ${checks.map(([ok,title,sub])=>`<div class="check ${ok?"":"no"}"><b>${ok?"✓":"!"}</b><span><strong>${title}</strong><br><span class="muted">${sub}</span></span></div>`).join("")}
-  <p><strong>${green?"Semáforo verde.":"Semáforo amarelo/vermelho."}</strong> <span class="muted">${green?"A compra cabe na regra.":"Esperar também é gestão. Nada aqui bloqueia você, só mostra o custo da decisão."}</span></p>
-  <div class="field"><label>Valor do teste</label><input id="testPrice" inputmode="decimal" value="${String(price).replace(".",",")}"></div>
+  <div class="field"><label>Valor do teste</label><input id="testPrice" inputmode="decimal" value="${String(state.settings.testAvg||0).replace(".",",")}"></div>
   <div class="field"><label>Mesa / descrição</label><input id="testName" placeholder="Ex.: teste 5k CFD"></div>
+  <div id="testChecks"></div>
+  <div id="testVerdict"></div>
   <div class="actions"><button type="button" class="secondary" id="waitTest">Esperar</button><button type="button" class="primary" id="buyTest">Registrar compra</button></div>`);
+ let armed=false;
+ const evaluate=()=>{
+  const t=totals(), price=parseMoney($("#testPrice").value);
+  const checks=[
+   [t.income>0,"Grana em mãos","Renda lançada neste mês",false],
+   [t.billsDue.every(b=>state.paid[curMonth()+":"+b.id]),"Contas pagas","Todas as contas fixas marcadas",false],
+   [state.boxes.reserva>0,"Reserva separada","Caixinha de reserva com valor",false],
+   [t.testSpend+price<=state.settings.testCap,"Dentro do teto",`${money(t.testSpend)} + ${money(price)} de ${money(state.settings.testCap)}`,true],
+   [t.safe-price>=0,"Sobra continua positiva",`Depois da compra: ${money(t.safe-price)}`,true]];
+  const hardFail=checks.some(c=>!c[0]&&c[3]);
+  const anyFail=checks.some(c=>!c[0]);
+  const level=!anyFail?"green":hardFail?"red":"amber";
+  $("#testChecks").innerHTML=checks.map(([ok,title,sub])=>`<div class="check ${ok?"":"no"}"><b>${ok?"✓":"!"}</b><span><strong>${title}</strong><br><span class="muted">${sub}</span></span></div>`).join("");
+  $("#testVerdict").innerHTML=`<div class="semaphore ${level}"><strong>${level==="green"?"Semáforo verde.":level==="amber"?"Semáforo amarelo.":"Semáforo vermelho."}</strong>
+   <span class="muted">${level==="green"?`Teste de ${money(price)} cabe na regra.`:"Esperar também é gestão. Nada aqui bloqueia você, só mostra o custo da decisão."}</span>
+   ${level==="red"&&armed?`<br><strong>Confirmar mesmo assim?</strong> <span class="muted">Toque de novo em “Registrar mesmo assim” para gravar.</span>`:""}</div>`;
+  $("#buyTest").textContent=level==="red"?(armed?"Registrar mesmo assim":"Registrar compra"):"Registrar compra";
+  return{price,level};
+ };
+ evaluate();
+ $("#testPrice").oninput=()=>{armed=false;evaluate()};
  $("#waitTest").onclick=closeSheet;
- $("#buyTest").onclick=()=>{const amount=parseMoney($("#testPrice").value);if(!amount)return;pushUndo();
-  state.entries.push({id:uid(),kind:"expense",area:"mesas",category:"Compra de teste",description:$("#testName").value,date:todayISO(),amount});
-  state.boxes.giro=Math.max(0,state.boxes.giro-amount);save();closeSheet();render();toast("Teste registrado",true)};
+ $("#buyTest").onclick=()=>{const{price,level}=evaluate();if(!price)return;
+  if(level==="red"&&!armed){armed=true;evaluate();return}
+  pushUndo();state.demo=false;
+  state.entries.push({id:uid(),kind:"expense",area:"mesas",category:"Compra de teste",description:$("#testName").value,date:todayISO(),amount:price});
+  state.boxes.giro=Math.max(0,state.boxes.giro-price);save();closeSheet();render();toast("Teste registrado",true)};
 }
 function fundedForm(){
  openSheet("Saque de Funded",`
   <p class="muted">Saque não é salário. Ele nasce destinado: primeiro reserva, depois reposição da caixa de testes.</p>
   <div class="field"><label>Valor líquido recebido</label><input class="money-input" id="fundedAmount" inputmode="decimal" placeholder="0,00"></div>
+  <div class="field"><label>Descrição (opcional)</label><input id="fundedDesc" placeholder="Ex.: saque Lucid, conta 50k"></div>
   <div class="field"><label>Para reserva: <span id="reservePctLabel">50%</span></label><input type="range" id="reservePct" min="0" max="100" value="50"></div>
   <p id="fundedPreview" class="muted"></p>
   <div class="actions"><button type="button" class="secondary" id="cancelFunded">Cancelar</button><button type="button" class="primary" id="saveFunded">Registrar saque</button></div>`);
  const upd=()=>{const v=parseMoney($("#fundedAmount").value),p=Number($("#reservePct").value);
   $("#reservePctLabel").textContent=p+"%";
-  $("#fundedPreview").textContent=v?`${money(v*p/100)} para Reserva · ${money(v*(100-p)/100)} para Giro de Testes`:""};
- $("#fundedAmount").oninput=upd; $("#reservePct").oninput=upd; $("#cancelFunded").onclick=closeSheet;
- $("#saveFunded").onclick=()=>{const v=parseMoney($("#fundedAmount").value),p=Number($("#reservePct").value);if(!v)return;pushUndo();
-  state.entries.push({id:uid(),kind:"income",area:"mesas",category:"Saque de Funded",description:"Saque de conta financiada",date:todayISO(),amount:v});
+  $("#fundedPreview").textContent=v?`Prévia: ${money(v*p/100)} para Reserva · ${money(v*(100-p)/100)} para Giro de Testes`:"Digite o valor para ver a prévia em R$ da distribuição."};
+ $("#fundedAmount").oninput=upd; $("#reservePct").oninput=upd; upd(); $("#cancelFunded").onclick=closeSheet;
+ $("#saveFunded").onclick=()=>{const v=parseMoney($("#fundedAmount").value),p=Number($("#reservePct").value);if(!v)return;pushUndo();state.demo=false;
+  state.entries.push({id:uid(),kind:"income",area:"mesas",category:"Saque de Funded",description:$("#fundedDesc").value||"Saque de conta financiada",date:todayISO(),amount:v});
   state.entries.push({id:uid(),kind:"save",area:"mesas",category:"Distribuição de saque",description:"Reserva + reposição",date:todayISO(),amount:v});
   state.boxes.reserva+=v*p/100; state.boxes.giro+=v*(100-p)/100;
   save();closeSheet();render();toast("Saque distribuído",true)};
@@ -301,20 +335,20 @@ function boxForm(box,dir){
   <div class="actions"><button type="button" class="secondary" id="cancelBox">Cancelar</button><button type="button" class="primary" id="saveBox">Confirmar</button></div>`);
  $("#cancelBox").onclick=closeSheet;
  $("#saveBox").onclick=()=>{const v=parseMoney($("#boxAmount").value);if(!v)return;pushUndo();
-  state.boxes[box]=Math.max(0,state.boxes[box]+dir*v);
+  state.demo=false;state.boxes[box]=Math.max(0,state.boxes[box]+dir*v);
   if(dir>0)state.entries.push({id:uid(),kind:"save",area:box==="giro"?"mesas":box,category:"Guardado em "+names[box],description:"",date:todayISO(),amount:v});
   save();closeSheet();render();toast(dir>0?"Guardado":"Retirado",true)};
 }
 function splitForm(){
  openSheet("Dividir a sobra",`
   <div class="field"><label>Valor para dividir</label><input class="money-input" id="splitAmount" inputmode="decimal" placeholder="0,00"></div>
-  <p class="muted" id="splitPreview">Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga.</p>
+  <p class="muted" id="splitPreview">Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga. Você e Folga não viram caixinha: ficam na sobra segura para gastar sem culpa e absorver imprevisto.</p>
   <div class="actions"><button type="button" class="secondary" id="cancelSplit">Cancelar</button><button type="button" class="primary" id="saveSplit">Aplicar divisão</button></div>`);
  $("#splitAmount").oninput=()=>{const v=parseMoney($("#splitAmount").value);
-  $("#splitPreview").textContent=v?`Reserva ${money(v*.5)} · Giro ${money(v*.25)} · Você ${money(v*.15)} · Folga ${money(v*.1)}`:"Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga."};
+  $("#splitPreview").textContent=v?`Reserva ${money(v*.5)} · Giro ${money(v*.25)} · Você ${money(v*.15)} e Folga ${money(v*.1)} ficam na sobra segura (não viram caixinha).`:"Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga. Você e Folga ficam na sobra segura."};
  $("#cancelSplit").onclick=closeSheet;
  $("#saveSplit").onclick=()=>{const v=parseMoney($("#splitAmount").value);if(!v)return;pushUndo();
-  state.boxes.reserva+=v*.5;state.boxes.giro+=v*.25;
+  state.demo=false;state.boxes.reserva+=v*.5;state.boxes.giro+=v*.25;
   state.entries.push({id:uid(),kind:"save",area:"casa",category:"Divisão da sobra",description:"Reserva + giro",date:todayISO(),amount:v*.75});
   save();closeSheet();render();toast("Sobra dividida",true)};
 }
@@ -367,5 +401,18 @@ $("#fab").onclick=()=>{
 $("#prevMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};
 $("#nextMonth").onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};
 $("#privacyBtn").onclick=()=>{state.hidden=!state.hidden;save();render()};
-$("#clearDemo").onclick=()=>{pushUndo();state=blank();save();render();toast("Começando do zero",true)};
+function confirmReset(){
+ openSheet("Começar do zero?",`
+  <div class="confirm-box"><strong>Isso apaga tudo neste navegador:</strong>
+  <span>lançamentos, contas fixas, caixinhas, plano e demonstração. Não tem volta depois que o aviso de desfazer sumir.</span></div>
+  <p class="muted">Antes de apagar, baixe um backup JSON para poder importar depois.</p>
+  <button type="button" class="secondary" id="backupBeforeReset">Baixar backup JSON</button>
+  <div class="field"><label>Para confirmar, digite ZERAR</label><input id="resetWord" autocomplete="off" placeholder="ZERAR"></div>
+  <div class="actions"><button type="button" class="secondary" id="cancelReset">Cancelar</button><button type="button" class="danger" id="doReset" disabled>Apagar tudo</button></div>`);
+ $("#backupBeforeReset").onclick=exportJson;
+ $("#cancelReset").onclick=closeSheet;
+ $("#resetWord").oninput=e=>{$("#doReset").disabled=e.target.value.trim()!=="ZERAR"};
+ $("#doReset").onclick=()=>{pushUndo();state=blank();save();closeSheet();render();toast("Começando do zero",true)};
+}
+$("#clearDemo").onclick=confirmReset;
 render();
