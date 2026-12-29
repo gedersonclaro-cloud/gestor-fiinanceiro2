@@ -260,3 +260,52 @@ input[type=range]{width:100%;accent-color:#FFB21E;min-height:44px}
 @media (prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Lote crítico 29/12/2026: validação, folhas, toast, extrato, contas */
+.main{padding-bottom:calc(var(--fab-bottom) + var(--fab-size) + 32px)}
+body.scrolling .fab{transform:scale(.8);opacity:.82}
+.fab{transition:transform var(--dur) var(--ease),opacity var(--dur)}
+.primary:disabled,.secondary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.field-error{color:var(--red);font-size:13.5px;font-weight:650;margin:7px 2px 0}
+.field input[aria-invalid="true"]{border-color:var(--red)}
+.money-wrap{display:flex;align-items:stretch;border:1px solid var(--line);background:var(--card);border-radius:15px;overflow:hidden;min-height:52px}
+.money-wrap:focus-within{border-color:#FFB21E;outline:3px solid var(--amber-soft)}
+.money-prefix{display:grid;place-items:center;padding:0 4px 0 14px;color:var(--muted);font-weight:800}
+.money-wrap input{border:0!important;outline:none!important;flex:1;min-width:0;background:transparent}
+.money-wrap .money-input{text-align:left}
+.field input[type="date"]{max-width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+.sheet{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.sheet-handle,.sheet-head{flex:0 0 auto}
+#sheetBody{overflow-y:auto;min-height:0;padding-bottom:calc(18px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet .actions{position:sticky;bottom:0;z-index:2;background:var(--paper);padding:12px 0 4px;margin-top:20px;border-top:1px solid var(--line)}
+.toast{top:auto;bottom:calc(var(--fab-bottom) + var(--fab-size) + 14px);z-index:90;animation:toastUp 280ms var(--ease)}
+@keyframes toastUp{from{transform:translate(-50%,14px);opacity:0}}
+.bill-row{padding:12px 0;border-bottom:1px solid var(--line)}
+.bill-row:last-of-type{border-bottom:0}
+.bill-row.paused{opacity:.72}
+.bill-main{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.bill-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mini-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 13px;font-weight:750;min-height:42px;font-size:14px}
+.mini-btn.paid{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.danger-ghost{color:var(--red);border-color:var(--red)}
+.danger-zone{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.danger-zone .danger,.danger-zone .secondary{width:100%}
+.entry-row{width:100%;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;box-shadow:var(--shadow)}
+.entry-main{min-width:0;overflow-wrap:anywhere}
+.entry-side{display:flex;align-items:center;gap:8px}
+.entry-chevron{color:var(--muted);font-size:24px;line-height:1;flex:0 0 auto}
+.fab-menu{gap:10px}
+.fab-option{grid-template-columns:48px 1fr 24px!important;padding:14px 16px;min-height:76px}
+.fab-option-text{min-width:0}
+.line-icon.income{background:var(--green-soft);color:var(--green)}
+.line-icon.expense{background:var(--red-soft);color:var(--red)}
+.quick [data-quick="income"] span{background:var(--green-soft);color:var(--green)}
+.quick [data-quick="expense"] span{background:var(--red-soft);color:var(--red)}
+@media (min-width:900px){
+ .main{padding-bottom:132px}
+ .toast{bottom:104px}
+}
+@media (max-width:420px){
+ .fab-option{grid-template-columns:44px 1fr 20px!important}
+ .entry-row{padding:13px 14px}
+}

@@ -15,7 +15,9 @@ let undoState=null, toastTimer=null;
 const blank=()=>({demo:false,hidden:false,entries:[],bills:[],paid:{},boxes:{reserva:0,giro:0,vakaaly:0},
  settings:{testCap:400,testAvg:190,premiumPrice:29.9,subscribers:0,subscriberGoal:200}});
 let state=load();
-function load(){try{return {...blank(),...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{return blank()}}
+function load(){try{const b=blank(),d=JSON.parse(localStorage.getItem(KEY)||"{}");
+ return {...b,...d,boxes:{...b.boxes,...(d.boxes||{})},settings:{...b.settings,...(d.settings||{})},
+ entries:Array.isArray(d.entries)?d.entries:[],bills:Array.isArray(d.bills)?d.bills:[],paid:d.paid||{}}}catch{return blank()}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function money(v){return state.hidden?"R$ ••••":BRL.format(v||0)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -144,10 +146,22 @@ function lineDetail(area){
     <div class="kpis"><div class="kpi">Renda da Casa<strong>${money(t.incomeCasa)}</strong></div><div class="kpi">Gastos da Casa<strong>${money(t.expenseCasa)}</strong></div><div class="kpi">Contas<strong>${money(t.billsTotal)}</strong></div></div>
     <p class="muted small">Só Casa aqui. Teste de mesa e custo do Vakaaly ficam nas linhas deles, sem dupla contagem.</p>
     <h3 style="margin-top:22px">Contas fixas</h3>
-    ${t.billsDue.length?t.billsDue.map(b=>`<div class="row"><span><strong>${esc(b.name)}</strong><br><small class="muted">vence dia ${b.dueDay}</small></span><span><strong class="amount">${money(b.amount)}</strong> <button class="secondary ${state.paid[curMonth()+":"+b.id]?"paid":""}" data-pay="${b.id}" aria-pressed="${!!state.paid[curMonth()+":"+b.id]}">${state.paid[curMonth()+":"+b.id]?"Paga ✓ · reabrir":"Marcar paga"}</button></span></div>`).join(""):`<p class="muted">Nenhuma conta fixa cadastrada.</p>`}
+    ${state.bills.length?state.bills.map(b=>{const paid=!!state.paid[curMonth()+":"+b.id],paused=b.active===false;
+     return `<div class="bill-row ${paused?"paused":""}">
+      <div class="bill-main"><span><strong>${esc(b.name)}</strong>${paused?' <span class="pill amber">Pausada</span>':""}<br><small class="muted">vence dia ${b.dueDay}${paused?" · fora do cálculo":""}</small></span>
+      <strong class="amount">${money(b.amount)}</strong></div>
+      <div class="bill-actions">
+       ${paused?"":`<button class="mini-btn ${paid?"paid":""}" data-pay="${b.id}" aria-pressed="${paid}">${paid?"Paga ✓ · desfazer":"Marcar paga"}</button>`}
+       <button class="mini-btn" data-bill-edit="${b.id}">Editar</button>
+       <button class="mini-btn" data-bill-pause="${b.id}">${paused?"Retomar":"Pausar"}</button>
+       <button class="mini-btn danger-ghost" data-bill-del="${b.id}">Excluir</button>
+      </div></div>`}).join(""):`<p class="muted">Nenhuma conta fixa cadastrada.</p>`}
     <div class="actions"><button class="secondary" id="addBill">Nova conta fixa</button><button class="primary" id="goExtrato">Ver extrato</button></div>`);
-   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{const k=curMonth()+":"+b.dataset.pay;state.paid[k]=!state.paid[k];save();render();lineDetail("casa");toast(state.paid[k]?"Conta marcada como paga":"Conta reaberta")});
-   $("#addBill").onclick=addBill; $("#goExtrato").onclick=()=>{closeSheet();view="extrato";render()};
+   document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{const k=curMonth()+":"+b.dataset.pay;pushUndo();state.paid[k]=!state.paid[k];save();render();lineDetail("casa");toast(state.paid[k]?"Conta marcada como paga":"Pagamento desfeito",true)});
+   document.querySelectorAll("[data-bill-edit]").forEach(b=>b.onclick=()=>billForm(state.bills.find(x=>x.id===b.dataset.billEdit)));
+   document.querySelectorAll("[data-bill-pause]").forEach(b=>b.onclick=()=>{const bill=state.bills.find(x=>x.id===b.dataset.billPause);if(!bill)return;pushUndo();bill.active=bill.active===false;save();render();lineDetail("casa");toast(bill.active?"Conta retomada":"Conta pausada",true)});
+   document.querySelectorAll("[data-bill-del]").forEach(b=>b.onclick=()=>confirmDeleteBill(b.dataset.billDel));
+   $("#addBill").onclick=()=>billForm(); $("#goExtrato").onclick=()=>{closeSheet();view="extrato";render()};
  }
  if(area==="mesas"){
    const cap=state.settings.testCap, pct=cap?Math.min(100,t.testSpend/cap*100):0;
@@ -183,7 +197,7 @@ function renderCaixinhas(){
  $("#view-caixinhas").innerHTML=`<div class="grid three">${boxes.map(([id,name,sub,detail])=>`
   <section class="card"><span class="pill">${name}</span><h2 style="font-size:34px;margin:14px 0 4px">${money(state.boxes[id])}</h2>
   <p class="muted">${sub}</p><p><strong>${detail}</strong></p>
-  <div class="actions"><button class="secondary" data-box-out="${id}">Retirar</button><button class="primary" data-box-in="${id}">Guardar</button></div></section>`).join("")}</div>
+  <div class="actions"><button class="secondary" data-box-out="${id}" ${state.boxes[id]>0?"":'disabled title="Sem saldo para retirar"'}>Retirar</button><button class="primary" data-box-in="${id}">Guardar</button></div></section>`).join("")}</div>
   <section class="card" style="margin-top:14px"><h3>Divisão da sobra em cascata</h3>
   <p class="muted">Primeiro reserva, depois giro de testes dentro do teto, depois você, e a folga vira reserva no fechamento.</p>
   <button class="primary" id="splitBtn" type="button">Dividir um valor</button></section>`;
@@ -193,18 +207,72 @@ function renderCaixinhas(){
 }
 function renderExtrato(){
  const es=[...monthEntries()].sort((a,b)=>b.date.localeCompare(a.date));
- if(!es.length){$("#view-extrato").innerHTML=`<section class="card empty"><div class="big">≡</div><h2>Nada lançado neste mês</h2><p class="muted">Toque no + e lance em poucos segundos.</p><button class="primary" onclick="document.querySelector('#fab').click()">Lançar agora</button></section>`;return}
- let html="",last="";
- for(const e of es){
-  if(e.date!==last){last=e.date;html+=`<h3 class="day-title">${capFirst(new Date(e.date+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}))}</h3>`}
-  html+=`<div class="card" style="padding:6px 18px;margin-bottom:10px"><div class="row">
-   <span><strong>${esc(e.description||e.category)}</strong><br><small class="muted">${esc(e.category)} · ${esc(areaLabel(e.area))}</small></span>
-   <span><strong class="amount ${e.kind==="income"?"pos":"neg"}">${e.kind==="income"?"+":"−"} ${money(e.amount)}</strong>
-   <button class="secondary" data-del="${e.id}" aria-label="Apagar lançamento">Apagar</button></span></div></div>`;
+ const exportBtns=`<div class="actions"><button class="secondary" id="exportCsv">Exportar CSV</button><button class="secondary" id="exportJson">Backup JSON</button></div>`;
+ if(!es.length){$("#view-extrato").innerHTML=`<section class="card empty"><div class="big">≡</div><h2>Nada lançado neste mês</h2><p class="muted">Toque no + e lance em poucos segundos.</p><button class="primary" onclick="document.querySelector('#fab').click()">Lançar agora</button></section>${exportBtns}`;}
+ else{
+  let html="",last="";
+  for(const e of es){
+   if(e.date!==last){last=e.date;html+=`<h3 class="day-title">${capFirst(new Date(e.date+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}))}</h3>`}
+   html+=`<button type="button" class="entry-row" data-edit="${e.id}" aria-label="Editar ${esc(e.description||e.category)}">
+    <span class="entry-main"><strong>${esc(e.description||e.category)}</strong><br><small class="muted">${esc(e.category)} · ${esc(areaLabel(e.area))} · tocar para editar</small></span>
+    <span class="entry-side"><strong class="amount ${e.kind==="income"?"pos":e.kind==="save"?"":"neg"}">${e.kind==="income"?"+":e.kind==="save"?"":"−"} ${money(e.amount)}</strong><span class="entry-chevron" aria-hidden="true">›</span></span></button>`;
+  }
+  $("#view-extrato").innerHTML=html+exportBtns;
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editEntry(b.dataset.edit));
  }
- $("#view-extrato").innerHTML=html+`<div class="actions"><button class="secondary" id="exportCsv">Exportar CSV</button><button class="secondary" id="exportJson">Backup JSON</button></div>`;
- document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{pushUndo();state.entries=state.entries.filter(e=>e.id!==b.dataset.del);save();render();toast("Lançamento apagado",true)});
  $("#exportCsv").onclick=exportCsv; $("#exportJson").onclick=exportJson;
+}
+function boxDeltasOf(e){
+ if(e.boxDeltas)return e.boxDeltas;
+ if(e.kind!=="save")return null;
+ const map={"Guardado em Reserva":"reserva","Guardado em Giro de Testes":"giro","Guardado em Vakaaly":"vakaaly"};
+ if(map[e.category])return{[map[e.category]]:e.amount};
+ if(e.category==="Divisão da sobra")return{reserva:e.amount*2/3,giro:e.amount/3};
+ return null; // distribuição antiga sem divisão registrada
+}
+function applyBoxDeltas(deltas,sign){
+ if(!deltas)return;
+ for(const[k,v]of Object.entries(deltas))state.boxes[k]=Math.max(0,(state.boxes[k]||0)+sign*v);
+}
+function editEntry(id){
+ const e=state.entries.find(x=>x.id===id);if(!e)return;
+ if(e.kind==="save"){
+  const deltas=boxDeltasOf(e);
+  openSheet("Editar lançamento",`
+   <div class="row"><span><strong>${esc(e.description||e.category)}</strong><br><small class="muted">${esc(e.category)} · ${esc(areaLabel(e.area))}</small></span><strong class="amount">${money(e.amount)}</strong></div>
+   <form id="editSaveForm" novalidate>
+    <div class="field"><label for="editAmount">Valor</label><input id="editAmount" class="money-field" inputmode="decimal" value="${formatMoneyInput(e.amount)}" ${deltas?"":"disabled"}>
+    ${deltas?"":'<p class="muted small">Valor ligado à divisão entre caixinhas sem registro da proporção. Para corrigir, apague e lance de novo.</p>'}</div>
+    <div class="field"><label for="editDesc">Descrição (opcional)</label><input id="editDesc" value="${esc(e.description||"")}"></div>
+    <div class="field"><label for="editDate">Data</label><input id="editDate" type="date" value="${e.date}"></div>
+    <div class="actions"><button type="button" class="secondary" id="cancelEdit">Cancelar</button><button class="primary" id="saveEdit">Salvar alterações</button></div>
+   </form>
+   <div class="danger-zone"><button type="button" class="secondary danger-ghost" id="delEntry">Apagar lançamento</button></div>`);
+  const amountI=$("#editAmount"),dateI=$("#editDate");
+  const checks=[{input:dateI,check:()=>dateI.value?{ok:true}:{ok:false,msg:"Informe a data."}}];
+  if(deltas)checks.unshift({input:amountI,check:()=>moneyCheck(amountI,{label:"Valor"})});
+  const validate=wireValidation(checks,$("#saveEdit"));
+  $("#cancelEdit").onclick=closeSheet;
+  $("#editSaveForm").onsubmit=ev=>{ev.preventDefault();if(!validate(true))return;pushUndo();
+   if(deltas){const novo=parseMoney(amountI.value),fator=e.amount?novo/e.amount:0;
+    const novos={};for(const[k,v]of Object.entries(deltas))novos[k]=v*fator;
+    applyBoxDeltas(deltas,-1);applyBoxDeltas(novos,1);e.boxDeltas=novos;e.amount=novo;}
+   e.description=$("#editDesc").value;e.date=dateI.value;
+   save();closeSheet();render();toast("Lançamento atualizado",true)};
+  wireDeleteEntry(e,deltas);
+  return;
+ }
+ entryForm({kind:e.kind,area:e.area,category:e.category,entryId:e.id});
+}
+function wireDeleteEntry(e,deltas){
+ const btn=$("#delEntry");if(!btn)return;
+ btn.onclick=()=>{
+  if(btn.dataset.armed!=="1"){btn.dataset.armed="1";btn.textContent="Confirmar apagar";btn.classList.add("danger");btn.classList.remove("secondary","danger-ghost");
+   btn.insertAdjacentHTML("afterend",'<p class="muted small" id="delWarn">Apagar tira o lançamento do extrato e dos cálculos. Dá para desfazer logo depois.</p>');return}
+  pushUndo();applyBoxDeltas(deltas,-1);
+  state.entries=state.entries.filter(x=>x.id!==e.id);
+  save();closeSheet();render();toast("Lançamento apagado",true);
+ };
 }
 function renderRevisao(){
  const t=totals();
@@ -224,6 +292,8 @@ function renderRevisao(){
    <button class="primary" id="settingsBtn" type="button">Ajustar plano</button>
   </section>
   <section class="card"><h2>Dados</h2><p class="muted">Tudo fica no localStorage deste navegador. Trocar de aparelho ou limpar o navegador apaga os dados se não houver backup.</p>
+   <p class="muted small" id="lastBackup">${lastBackupLabel()}</p>
+   <div class="actions"><button class="secondary" id="exportCsvBtn" type="button">Exportar CSV</button><button class="primary" id="exportJsonBtn" type="button">Backup JSON</button></div>
    <div class="actions"><button class="secondary" id="demoBtn" type="button">Ver demonstração</button><button class="secondary" id="importBtn" type="button">Importar backup</button></div>
    <div class="actions"><button class="secondary" id="resetBtn" type="button">Apagar tudo e começar do zero</button></div>
    <input type="file" id="importFile" accept="application/json" hidden>
@@ -231,7 +301,9 @@ function renderRevisao(){
   <section class="card"><h2>Como usar bem</h2><p class="muted">Lance a renda quando cair, marque contas pagas, guarde antes de gastar e só compre teste com o semáforo verde. O HUD mostra uma decisão por vez; o detalhe abre no toque.</p></section>
  </div>`;
  $("#settingsBtn").onclick=settingsForm;
- $("#demoBtn").onclick=loadDemo;
+ $("#exportCsvBtn").onclick=exportCsv;
+ $("#exportJsonBtn").onclick=()=>{exportJson();render()};
+ $("#demoBtn").onclick=confirmDemo;
  $("#resetBtn").onclick=confirmReset;
  $("#importBtn").onclick=()=>$("#importFile").click();
  $("#importFile").onchange=importJson;
@@ -264,7 +336,7 @@ $("#menuBtn").onclick=()=>document.body.classList.contains("drawer-open")?closeD
 $("#drawerClose").onclick=closeDrawer;
 $("#drawerBackdrop").onclick=closeDrawer;
 matchMedia("(min-width:900px)").addEventListener?.("change",e=>{if(e.matches)closeDrawer()});
-function openSheet(title,html){$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheetBackdrop").hidden=false}
+function openSheet(title,html){$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheetBackdrop").hidden=false;bindMoneyInputs($("#sheetBody"))}
 function closeSheet(){$("#sheetBackdrop").hidden=true}
 $("#sheetClose").onclick=closeSheet;
 $("#sheetBackdrop").addEventListener("click",e=>{if(e.target.id==="sheetBackdrop")closeSheet()});
@@ -282,71 +354,200 @@ function quick(type){
  if(type==="funded")fundedForm();
 }
 function entryForm(pref={}){
+ const editing=pref.entryId?state.entries.find(e=>e.id===pref.entryId):null;
+ if(pref.entryId&&!editing)return;
  const cats=pref.area==="mesas"?["Compra de teste","Saque de Funded","Taxa de mesa"]:pref.area==="vakaaly"?["Custo do Vakaaly","Receita do Vakaaly"]:pref.kind==="income"?["Salário","Renda extra","Sobra anterior"]:["Moradia","Alimentação","Transporte","Saúde","Lazer","Assinaturas","Gasto"];
- openSheet(pref.kind==="income"?"Lançar renda":"Lançar gasto",`
-  <form id="entryForm">
-   <div class="field"><label>Valor</label><input class="money-input" name="amount" inputmode="decimal" placeholder="0,00" required autofocus></div>
-   <div class="field"><label>Categoria</label><div class="chips">${cats.map((c,i)=>`<button type="button" class="chip ${c===pref.category||(!pref.category&&i===0)?"active":""}" data-cat="${c}">${c}</button>`).join("")}</div></div>
-   <div class="field"><label>Descrição (opcional)</label><input name="description" placeholder="Ex.: mercado, aluguel, teste 5k"></div>
-   <div class="field"><label>Data</label><input type="date" name="date" value="${todayISO()}"></div>
-   <p class="muted" id="preview"></p>
-   <div class="actions"><button type="button" class="secondary" id="cancelForm">Cancelar</button><button class="primary">Salvar</button></div>
-  </form>`);
- let category=pref.category||cats[0];
+ let category=editing?editing.category:(pref.category||cats[0]);
+ if(!cats.includes(category))cats.unshift(category);
  const kindFor=c=>c==="Receita do Vakaaly"||c==="Saque de Funded"?"income":c==="Custo do Vakaaly"||c==="Compra de teste"?"expense":pref.kind;
- const amountInput=document.querySelector("[name=amount]");
- const updPreview=()=>{const v=parseMoney(amountInput.value);const t=totals();const next=kindFor(category)==="income"?t.safe+v:t.safe-v;
-  $("#preview").textContent=v?`Sobra segura vira ${money(next)}.`:"";
-  $("#sheetTitle").textContent=kindFor(category)==="income"?"Lançar renda":"Lançar gasto";};
+ const placeholderFor=c=>kindFor(c)==="income"?"Ex.: salário, renda extra":"Ex.: mercado, aluguel, teste 5k";
+ openSheet(editing?"Editar lançamento":(kindFor(category)==="income"?"Lançar renda":"Lançar gasto"),`
+  <form id="entryForm" novalidate>
+   <div class="field"><label for="entryAmount">Valor</label><input class="money-input money-field" id="entryAmount" name="amount" inputmode="decimal" placeholder="0,00" value="${editing?formatMoneyInput(editing.amount):""}"></div>
+   <div class="field"><label>Categoria</label><div class="chips">${cats.map(c=>`<button type="button" class="chip ${c===category?"active":""}" data-cat="${c}">${c}</button>`).join("")}</div></div>
+   <div class="field"><label for="entryDesc">Descrição (opcional)</label><input id="entryDesc" name="description" placeholder="${placeholderFor(category)}" value="${esc(editing?.description||"")}"></div>
+   <div class="field"><label for="entryDate">Data</label><input id="entryDate" type="date" name="date" value="${editing?editing.date:todayISO()}"></div>
+   <p class="muted" id="preview"></p>
+   <div class="actions"><button type="button" class="secondary" id="cancelForm">Cancelar</button><button class="primary" id="saveEntry">${editing?"Salvar alterações":"Salvar"}</button></div>
+  </form>
+  ${editing?'<div class="danger-zone"><button type="button" class="secondary danger-ghost" id="delEntry">Apagar lançamento</button></div>':""}`);
+ const amountInput=$("#entryAmount"),dateInput=$("#entryDate"),descInput=$("#entryDesc");
+ const updPreview=()=>{const v=parseMoney(amountInput.value);const t=totals();
+  const base=editing?(kindFor(editing.category)==="income"?t.safe-editing.amount:t.safe+editing.amount):t.safe;
+  const next=kindFor(category)==="income"?base+v:base-v;
+  $("#preview").textContent=Number.isFinite(v)&&v>0?`Sobra segura vira ${money(next)}.`:"";
+  if(!editing)$("#sheetTitle").textContent=kindFor(category)==="income"?"Lançar renda":"Lançar gasto";
+  descInput.placeholder=placeholderFor(category);};
  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("active",x===b));updPreview()});
- amountInput.oninput=updPreview;
+ amountInput.addEventListener("input",updPreview);updPreview();
+ const validate=wireValidation([
+  {input:amountInput,check:()=>moneyCheck(amountInput,{label:"Valor"})},
+  {input:dateInput,check:()=>dateInput.value?{ok:true}:{ok:false,msg:"Informe a data."}}
+ ],$("#saveEntry"));
  $("#cancelForm").onclick=closeSheet;
- $("#entryForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const amount=parseMoney(f.get("amount"));if(!amount)return;
-  pushUndo();state.demo=false;state.entries.push({id:uid(),kind:kindFor(category),area:pref.area||"casa",category,description:f.get("description"),date:f.get("date")||todayISO(),amount});
-  save();closeSheet();render();toast("Lançado",true)};
+ $("#entryForm").onsubmit=e=>{e.preventDefault();if(!validate(true))return;
+  const amount=parseMoney(amountInput.value);pushUndo();state.demo=false;
+  if(editing)Object.assign(editing,{kind:kindFor(category),category,description:descInput.value,date:dateInput.value,amount});
+  else state.entries.push({id:uid(),kind:kindFor(category),area:pref.area||"casa",category,description:descInput.value,date:dateInput.value,amount});
+  save();closeSheet();render();toast(editing?"Lançamento atualizado":"Lançado",true)};
+ if(editing)wireDeleteEntry(editing,null);
 }
-function parseMoney(v){return Math.abs(Number(String(v).replace(/\./g,"").replace(",","."))||0)}
-function addBill(){
- openSheet("Nova conta fixa",`<form id="billForm">
-  <div class="field"><label>Nome</label><input name="name" required placeholder="Aluguel, energia, internet"></div>
-  <div class="field"><label>Valor mensal</label><input name="amount" inputmode="decimal" required placeholder="0,00"></div>
-  <div class="field"><label>Dia de vencimento</label><input name="dueDay" type="number" min="1" max="31" value="10"></div>
-  <div class="actions"><button type="button" class="secondary" id="cancelBill">Cancelar</button><button class="primary">Salvar conta</button></div></form>`);
- $("#cancelBill").onclick=closeSheet;
- $("#billForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);pushUndo();
-  state.demo=false;state.bills.push({id:uid(),name:f.get("name"),amount:parseMoney(f.get("amount")),dueDay:Number(f.get("dueDay")||10),active:true});
-  save();closeSheet();render();toast("Conta fixa cadastrada",true)};
+function parseMoney(v){
+ if(typeof v==="number")return Number.isFinite(v)?v:NaN;
+ let t=String(v??"").trim().replace(/R\$/gi,"").replace(/\s/g,"");
+ if(!t)return NaN;
+ const neg=t.startsWith("-"); t=t.replace(/^[+-]/,"");
+ if(!/^[\d.,]+$/.test(t))return NaN;
+ if(t.includes(",")){
+   const parts=t.split(",");
+   if(parts.length!==2)return NaN;
+   t=parts[0].replace(/\./g,"")+"."+parts[1];
+ }else if(/^\d{1,3}(\.\d{3})+$/.test(t)){
+   t=t.replace(/\./g,"");
+ }
+ const n=Number(t);
+ return Number.isFinite(n)?(neg?-n:n):NaN;
+}
+function formatMoneyInput(v){
+ const n=Number(v);
+ if(!Number.isFinite(n))return "";
+ return n.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function maskMoneyValue(raw){
+ let t=String(raw??"").replace(/R\$/gi,"").replace(/[^\d,.-]/g,"");
+ const neg=t.trimStart().startsWith("-");
+ t=t.replace(/-/g,"");
+ if(t.includes("." )&&!t.includes(",")){
+   const parts=t.split(".");
+   if(parts.length===2&&parts[1].length!==3)t=parts[0]+","+parts[1];
+   else t=t.replace(/\./g,"");
+ }
+ const [intRaw,decRaw]=t.split(",");
+ const intDigits=(intRaw||"").replace(/\D/g,"").replace(/^0+(?=\d)/,"");
+ const intFmt=intDigits?Number(intDigits).toLocaleString("pt-BR"):"";
+ let out=intFmt;
+ if(decRaw!==undefined)out=(intFmt||"0")+","+decRaw.replace(/\D/g,"").slice(0,2);
+ return (neg?"-":"")+out;
+}
+function fieldError(input,msg){
+ if(!input)return;
+ let err=input.closest(".field")?.querySelector(".field-error");
+ if(!err){err=document.createElement("p");err.className="field-error";err.setAttribute("role","alert");
+  (input.closest(".money-wrap")||input).insertAdjacentElement("afterend",err)}
+ err.textContent=msg||""; err.hidden=!msg;
+ input.setAttribute("aria-invalid",msg?"true":"false");
+}
+function moneyCheck(input,{label="Valor",allowZero=false,max=null,maxMsg=null}={}){
+ const v=parseMoney(input.value);
+ if(input.value.trim()==="")return{ok:false,value:NaN,msg:`Informe ${label.toLowerCase()}.`};
+ if(!Number.isFinite(v))return{ok:false,value:NaN,msg:`${label} inválido. Use formato 1.000,00.`};
+ if(allowZero?v<0:v<=0)return{ok:false,value:v,msg:`${label} precisa ser maior que zero.`};
+ if(max!==null&&v>max)return{ok:false,value:v,msg:maxMsg||`${label} acima do disponível (${money(max)}).`};
+ return{ok:true,value:v,msg:""};
+}
+function bindMoneyInputs(root=document){
+ root.querySelectorAll("input.money-field").forEach(input=>{
+  if(input.dataset.moneyBound)return; input.dataset.moneyBound="1";
+  if(!input.closest(".money-wrap")){
+   const wrap=document.createElement("div");wrap.className="money-wrap";
+   const prefix=document.createElement("span");prefix.className="money-prefix";prefix.textContent="R$";prefix.setAttribute("aria-hidden","true");
+   input.parentNode.insertBefore(wrap,input);wrap.append(prefix,input);
+  }
+  input.addEventListener("input",()=>{
+   const masked=maskMoneyValue(input.value);
+   if(masked!==input.value)input.value=masked;
+  });
+  input.addEventListener("blur",()=>{
+   const v=parseMoney(input.value);
+   if(Number.isFinite(v)&&input.value.trim()!=="")input.value=formatMoneyInput(v);
+  });
+ });
+}
+function wireValidation(checks,button){
+ const run=(showErrors=false)=>{
+  let allOk=true;
+  for(const c of checks){
+   const r=c.check();
+   if(!r.ok){allOk=false;if(showErrors||c.input.dataset.touched)fieldError(c.input,r.msg)}
+   else fieldError(c.input,"");
+  }
+  if(button)button.disabled=!allOk;
+  return allOk;
+ };
+ checks.forEach(c=>{
+  c.input.addEventListener("input",()=>{c.input.dataset.touched="1";run()});
+  c.input.addEventListener("blur",()=>{c.input.dataset.touched="1";run()});
+  c.input.addEventListener("change",()=>run());
+ });
+ run(false);
+ return run;
+}
+function billForm(existing=null){
+ openSheet(existing?"Editar conta fixa":"Nova conta fixa",`<form id="billForm" novalidate>
+  <div class="field"><label for="billName">Nome</label><input id="billName" name="name" placeholder="Aluguel, energia, internet" value="${esc(existing?.name||"")}"></div>
+  <div class="field"><label for="billAmount">Valor mensal</label><input id="billAmount" class="money-field" name="amount" inputmode="decimal" placeholder="0,00" value="${existing?formatMoneyInput(existing.amount):""}"></div>
+  <div class="field"><label for="billDue">Dia de vencimento</label><input id="billDue" name="dueDay" type="number" min="1" max="31" step="1" value="${existing?.dueDay||10}"></div>
+  <div class="actions"><button type="button" class="secondary" id="cancelBill">Cancelar</button><button class="primary" id="saveBill">${existing?"Salvar alterações":"Salvar conta"}</button></div></form>`);
+ $("#cancelBill").onclick=()=>existing?lineDetail("casa"):closeSheet();
+ const nameI=$("#billName"),amountI=$("#billAmount"),dueI=$("#billDue");
+ const validate=wireValidation([
+  {input:nameI,check:()=>nameI.value.trim()?{ok:true}:{ok:false,msg:"Informe o nome da conta."}},
+  {input:amountI,check:()=>moneyCheck(amountI,{label:"Valor mensal"})},
+  {input:dueI,check:()=>{const d=Number(dueI.value);return Number.isInteger(d)&&d>=1&&d<=31?{ok:true}:{ok:false,msg:"Dia precisa ser de 1 a 31."}}}
+ ],$("#saveBill"));
+ $("#billForm").onsubmit=e=>{e.preventDefault();if(!validate(true))return;pushUndo();
+  const data={name:nameI.value.trim(),amount:parseMoney(amountI.value),dueDay:Number(dueI.value)};
+  state.demo=false;
+  if(existing)Object.assign(existing,data);
+  else state.bills.push({id:uid(),...data,active:true});
+  save();render();lineDetail("casa");toast(existing?"Conta fixa atualizada":"Conta fixa cadastrada",true)};
+}
+function confirmDeleteBill(id){
+ const bill=state.bills.find(b=>b.id===id);if(!bill)return;
+ openSheet("Excluir conta fixa?",`
+  <div class="confirm-box"><strong>${esc(bill.name)} · ${money(bill.amount)}</strong>
+  <span>A conta sai do cálculo de todos os meses e o histórico de pagamentos dela é apagado. Dá para desfazer logo depois.</span></div>
+  <div class="actions"><button type="button" class="secondary" id="cancelDelBill">Cancelar</button><button type="button" class="danger" id="doDelBill">Excluir conta</button></div>`);
+ $("#cancelDelBill").onclick=()=>lineDetail("casa");
+ $("#doDelBill").onclick=()=>{pushUndo();state.bills=state.bills.filter(b=>b.id!==id);
+  Object.keys(state.paid).forEach(k=>{if(k.endsWith(":"+id))delete state.paid[k]});
+  save();render();lineDetail("casa");toast("Conta fixa excluída",true)};
 }
 function canTest(){
  openSheet("Posso comprar um teste?",`
-  <div class="field"><label>Valor do teste</label><input id="testPrice" inputmode="decimal" value="${String(state.settings.testAvg||0).replace(".",",")}"></div>
-  <div class="field"><label>Mesa / descrição</label><input id="testName" placeholder="Ex.: teste 5k CFD"></div>
+  <div class="field"><label for="testPrice">Valor do teste</label><input id="testPrice" class="money-field" inputmode="decimal" placeholder="0,00" value="${formatMoneyInput(state.settings.testAvg||0)}"></div>
+  <div class="field"><label for="testName">Mesa / descrição</label><input id="testName" placeholder="Ex.: teste 5k CFD"></div>
   <div id="testChecks"></div>
   <div id="testVerdict"></div>
   <div class="actions"><button type="button" class="secondary" id="waitTest">Esperar</button><button type="button" class="primary" id="buyTest">Registrar compra</button></div>`);
  let armed=false;
+ const priceInput=$("#testPrice");
  const evaluate=()=>{
-  const t=totals(), price=parseMoney($("#testPrice").value);
+  const t=totals(), chk=moneyCheck(priceInput,{label:"Valor do teste"}), price=chk.ok?chk.value:NaN;
+  const unpaid=t.billsDue.filter(b=>!state.paid[curMonth()+":"+b.id]);
   const checks=[
-   [t.income>0,"Grana em mãos","Renda lançada neste mês",false],
-   [t.billsDue.every(b=>state.paid[curMonth()+":"+b.id]),"Contas pagas","Todas as contas fixas marcadas",false],
-   [state.boxes.reserva>0,"Reserva separada","Caixinha de reserva com valor",false],
-   [t.testSpend+price<=state.settings.testCap,"Dentro do teto",`${money(t.testSpend)} + ${money(price)} de ${money(state.settings.testCap)}`,true],
-   [t.safe-price>=0,"Sobra continua positiva",`Depois da compra: ${money(t.safe-price)}`,true]];
+   [t.income>0,"Grana em mãos",t.income>0?"Renda lançada neste mês":"Nenhuma renda lançada neste mês",false],
+   [!t.billsDue.length?false:unpaid.length===0,
+    !t.billsDue.length?"Sem contas cadastradas":unpaid.length?"Contas em aberto":"Contas pagas",
+    !t.billsDue.length?"Cadastre as contas fixas para o semáforo conferir":unpaid.length?`${unpaid.length} conta${unpaid.length>1?"s":""} ainda sem marcar paga`:"Todas as contas fixas marcadas",false],
+   [state.boxes.reserva>0,"Reserva separada",state.boxes.reserva>0?`${money(state.boxes.reserva)} na caixinha de reserva`:"Reserva zerada: separe antes de comprar teste",false],
+   [chk.ok&&t.testSpend+price<=state.settings.testCap,"Dentro do teto",chk.ok?`${money(t.testSpend)} + ${money(price)} de ${money(state.settings.testCap)}`:"Informe um valor válido para conferir o teto",true],
+   [chk.ok&&t.safe-price>=0,"Sobra continua positiva",chk.ok?`Depois da compra: ${money(t.safe-price)}`:"Informe um valor válido para conferir a sobra",true]];
   const hardFail=checks.some(c=>!c[0]&&c[3]);
   const anyFail=checks.some(c=>!c[0]);
-  const level=!anyFail?"green":hardFail?"red":"amber";
+  const level=!chk.ok?"amber":!anyFail?"green":hardFail?"red":"amber";
   $("#testChecks").innerHTML=checks.map(([ok,title,sub])=>`<div class="check ${ok?"":"no"}"><b>${ok?"✓":"!"}</b><span><strong>${title}</strong><br><span class="muted">${sub}</span></span></div>`).join("");
-  $("#testVerdict").innerHTML=`<div class="semaphore ${level}"><strong>${level==="green"?"Semáforo verde.":level==="amber"?"Semáforo amarelo.":"Semáforo vermelho."}</strong>
-   <span class="muted">${level==="green"?`Teste de ${money(price)} cabe na regra.`:"Esperar também é gestão. Nada aqui bloqueia você, só mostra o custo da decisão."}</span>
-   ${level==="red"&&armed?`<br><strong>Confirmar mesmo assim?</strong> <span class="muted">Toque de novo em “Registrar mesmo assim” para gravar.</span>`:""}</div>`;
-  $("#buyTest").textContent=level==="red"?(armed?"Registrar mesmo assim":"Registrar compra"):"Registrar compra";
-  return{price,level};
+  $("#testVerdict").innerHTML=`<div class="semaphore ${level}"><strong>${!chk.ok?"Informe o valor do teste.":level==="green"?"Semáforo verde.":level==="amber"?"Semáforo amarelo.":"Semáforo vermelho."}</strong>
+   <span class="muted">${!chk.ok?"Valor precisa ser maior que zero.":level==="green"?`Teste de ${money(price)} cabe na regra.`:"Esperar também é gestão. Nada aqui bloqueia você, só mostra o custo da decisão."}</span>
+   ${level==="red"&&armed&&chk.ok?`<br><strong>Confirmar mesmo assim?</strong> <span class="muted">Toque de novo em “Registrar mesmo assim” para gravar.</span>`:""}</div>`;
+  $("#buyTest").textContent=level==="red"&&chk.ok?(armed?"Registrar mesmo assim":"Registrar compra"):"Registrar compra";
+  return{price,level,valid:chk.ok};
  };
- evaluate();
- $("#testPrice").oninput=()=>{armed=false;evaluate()};
+ const validate=wireValidation([{input:priceInput,check:()=>moneyCheck(priceInput,{label:"Valor do teste"})}],$("#buyTest"));
+ priceInput.addEventListener("input",()=>{armed=false;evaluate()});
+ evaluate();validate(false);
  $("#waitTest").onclick=closeSheet;
- $("#buyTest").onclick=()=>{const{price,level}=evaluate();if(!price)return;
+ $("#buyTest").onclick=()=>{const{price,level,valid}=evaluate();if(!valid){validate(true);return}
   if(level==="red"&&!armed){armed=true;evaluate();return}
   pushUndo();state.demo=false;
   state.entries.push({id:uid(),kind:"expense",area:"mesas",category:"Compra de teste",description:$("#testName").value,date:todayISO(),amount:price});
@@ -355,58 +556,81 @@ function canTest(){
 function fundedForm(){
  openSheet("Saque de Funded",`
   <p class="muted">Saque não é salário. Ele nasce destinado: primeiro reserva, depois reposição da caixa de testes.</p>
-  <div class="field"><label>Valor líquido recebido</label><input class="money-input" id="fundedAmount" inputmode="decimal" placeholder="0,00"></div>
-  <div class="field"><label>Descrição (opcional)</label><input id="fundedDesc" placeholder="Ex.: saque Lucid, conta 50k"></div>
-  <div class="field"><label>Para reserva: <span id="reservePctLabel">50%</span></label><input type="range" id="reservePct" min="0" max="100" value="50"></div>
+  <div class="field"><label for="fundedAmount">Valor líquido recebido</label><input class="money-input money-field" id="fundedAmount" inputmode="decimal" placeholder="0,00"></div>
+  <div class="field"><label for="fundedDesc">Descrição (opcional)</label><input id="fundedDesc" placeholder="Ex.: saque Lucid, conta 50k"></div>
+  <div class="field"><label for="reservePct">Para reserva: <span id="reservePctLabel">50%</span></label><input type="range" id="reservePct" min="0" max="100" value="50"></div>
   <p id="fundedPreview" class="muted"></p>
   <div class="actions"><button type="button" class="secondary" id="cancelFunded">Cancelar</button><button type="button" class="primary" id="saveFunded">Registrar saque</button></div>`);
- const upd=()=>{const v=parseMoney($("#fundedAmount").value),p=Number($("#reservePct").value);
+ const amountI=$("#fundedAmount");
+ const upd=()=>{const v=parseMoney(amountI.value),p=Number($("#reservePct").value);
   $("#reservePctLabel").textContent=p+"%";
-  $("#fundedPreview").textContent=v?`Prévia: ${money(v*p/100)} para Reserva · ${money(v*(100-p)/100)} para Giro de Testes`:"Digite o valor para ver a prévia em R$ da distribuição."};
- $("#fundedAmount").oninput=upd; $("#reservePct").oninput=upd; upd(); $("#cancelFunded").onclick=closeSheet;
- $("#saveFunded").onclick=()=>{const v=parseMoney($("#fundedAmount").value),p=Number($("#reservePct").value);if(!v)return;pushUndo();state.demo=false;
+  $("#fundedPreview").textContent=Number.isFinite(v)&&v>0?`Prévia: ${money(v*p/100)} para Reserva · ${money(v*(100-p)/100)} para Giro de Testes`:"Digite o valor para ver a prévia em R$ da distribuição."};
+ amountI.addEventListener("input",upd); $("#reservePct").oninput=upd; upd(); $("#cancelFunded").onclick=closeSheet;
+ const validate=wireValidation([{input:amountI,check:()=>moneyCheck(amountI,{label:"Valor do saque"})}],$("#saveFunded"));
+ $("#saveFunded").onclick=()=>{if(!validate(true))return;const v=parseMoney(amountI.value),p=Number($("#reservePct").value);pushUndo();state.demo=false;
   state.entries.push({id:uid(),kind:"income",area:"mesas",category:"Saque de Funded",description:$("#fundedDesc").value||"Saque de conta financiada",date:todayISO(),amount:v});
-  state.entries.push({id:uid(),kind:"save",area:"mesas",category:"Distribuição de saque",description:"Reserva + reposição",date:todayISO(),amount:v});
+  state.entries.push({id:uid(),kind:"save",area:"mesas",category:"Distribuição de saque",description:"Reserva + reposição",date:todayISO(),amount:v,boxDeltas:{reserva:v*p/100,giro:v*(100-p)/100}});
   state.boxes.reserva+=v*p/100; state.boxes.giro+=v*(100-p)/100;
   save();closeSheet();render();toast("Saque distribuído",true)};
 }
 function boxForm(box,dir){
  const names={reserva:"Reserva",giro:"Giro de Testes",vakaaly:"Vakaaly"};
+ const saldo=state.boxes[box]||0;
  openSheet((dir>0?"Guardar em ":"Retirar de ")+names[box],`
-  <div class="field"><label>Valor</label><input class="money-input" id="boxAmount" inputmode="decimal" placeholder="0,00"></div>
+  <p class="muted">Saldo atual: <strong>${money(saldo)}</strong></p>
+  <div class="field"><label for="boxAmount">Valor</label><input class="money-input money-field" id="boxAmount" inputmode="decimal" placeholder="0,00"></div>
   <div class="actions"><button type="button" class="secondary" id="cancelBox">Cancelar</button><button type="button" class="primary" id="saveBox">Confirmar</button></div>`);
  $("#cancelBox").onclick=closeSheet;
- $("#saveBox").onclick=()=>{const v=parseMoney($("#boxAmount").value);if(!v)return;pushUndo();
+ const amountI=$("#boxAmount");
+ const validate=wireValidation([{input:amountI,check:()=>moneyCheck(amountI,{label:"Valor",max:dir<0?saldo:null,maxMsg:`Saldo insuficiente: a caixinha tem ${money(saldo)}.`})}],$("#saveBox"));
+ $("#saveBox").onclick=()=>{if(!validate(true))return;const v=parseMoney(amountI.value);pushUndo();
   state.demo=false;state.boxes[box]=Math.max(0,state.boxes[box]+dir*v);
-  if(dir>0)state.entries.push({id:uid(),kind:"save",area:box==="giro"?"mesas":box,category:"Guardado em "+names[box],description:"",date:todayISO(),amount:v});
+  if(dir>0)state.entries.push({id:uid(),kind:"save",area:box==="giro"?"mesas":box,category:"Guardado em "+names[box],description:"",date:todayISO(),amount:v,boxDeltas:{[box]:v}});
   save();closeSheet();render();toast(dir>0?"Guardado":"Retirado",true)};
 }
 function splitForm(){
  openSheet("Dividir a sobra",`
-  <div class="field"><label>Valor para dividir</label><input class="money-input" id="splitAmount" inputmode="decimal" placeholder="0,00"></div>
+  <div class="field"><label for="splitAmount">Valor para dividir</label><input class="money-input money-field" id="splitAmount" inputmode="decimal" placeholder="0,00"></div>
   <p class="muted" id="splitPreview">Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga. Você e Folga não viram caixinha: ficam na sobra segura para gastar sem culpa e absorver imprevisto.</p>
   <div class="actions"><button type="button" class="secondary" id="cancelSplit">Cancelar</button><button type="button" class="primary" id="saveSplit">Aplicar divisão</button></div>`);
- $("#splitAmount").oninput=()=>{const v=parseMoney($("#splitAmount").value);
-  $("#splitPreview").textContent=v?`Reserva ${money(v*.5)} · Giro ${money(v*.25)} · Você ${money(v*.15)} e Folga ${money(v*.1)} ficam na sobra segura (não viram caixinha).`:"Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga. Você e Folga ficam na sobra segura."};
+ const amountI=$("#splitAmount");
+ amountI.addEventListener("input",()=>{const v=parseMoney(amountI.value);
+  $("#splitPreview").textContent=Number.isFinite(v)&&v>0?`Reserva ${money(v*.5)} · Giro ${money(v*.25)} · Você ${money(v*.15)} e Folga ${money(v*.1)} ficam na sobra segura (não viram caixinha).`:"Referência: 50% reserva · 25% giro de testes · 15% você · 10% folga. Você e Folga ficam na sobra segura."});
  $("#cancelSplit").onclick=closeSheet;
- $("#saveSplit").onclick=()=>{const v=parseMoney($("#splitAmount").value);if(!v)return;pushUndo();
+ const validate=wireValidation([{input:amountI,check:()=>moneyCheck(amountI,{label:"Valor para dividir"})}],$("#saveSplit"));
+ $("#saveSplit").onclick=()=>{if(!validate(true))return;const v=parseMoney(amountI.value);pushUndo();
   state.demo=false;state.boxes.reserva+=v*.5;state.boxes.giro+=v*.25;
-  state.entries.push({id:uid(),kind:"save",area:"casa",category:"Divisão da sobra",description:"Reserva + giro",date:todayISO(),amount:v*.75});
+  state.entries.push({id:uid(),kind:"save",area:"casa",category:"Divisão da sobra",description:"Reserva + giro",date:todayISO(),amount:v*.75,boxDeltas:{reserva:v*.5,giro:v*.25}});
   save();closeSheet();render();toast("Sobra dividida",true)};
 }
 function settingsForm(){
  const s=state.settings;
- openSheet("Ajustar plano",`<form id="settingsForm">
-  <div class="field"><label>Teto mensal de testes (R$)</label><input name="testCap" inputmode="decimal" value="${s.testCap}"></div>
-  <div class="field"><label>Valor médio de um teste (R$)</label><input name="testAvg" inputmode="decimal" value="${s.testAvg}"></div>
-  <div class="field"><label>Preço do Premium Vakaaly (R$)</label><input name="premiumPrice" inputmode="decimal" value="${s.premiumPrice}"></div>
-  <div class="field"><label>Assinantes atuais</label><input name="subscribers" type="number" min="0" value="${s.subscribers}"></div>
-  <div class="field"><label>Meta de assinantes</label><input name="subscriberGoal" type="number" min="1" value="${s.subscriberGoal}"></div>
-  <div class="actions"><button type="button" class="secondary" id="cancelSettings">Cancelar</button><button class="primary">Salvar plano</button></div></form>`);
+ openSheet("Ajustar plano",`<form id="settingsForm" novalidate>
+  <div class="field"><label for="setTestCap">Teto mensal de testes</label><input id="setTestCap" class="money-field" name="testCap" inputmode="decimal" value="${formatMoneyInput(s.testCap)}"></div>
+  <div class="field"><label for="setTestAvg">Valor médio de um teste</label><input id="setTestAvg" class="money-field" name="testAvg" inputmode="decimal" value="${formatMoneyInput(s.testAvg)}"></div>
+  <div class="field"><label for="setPremium">Preço do Premium Vakaaly</label><input id="setPremium" class="money-field" name="premiumPrice" inputmode="decimal" value="${formatMoneyInput(s.premiumPrice)}"></div>
+  <div class="field"><label for="setSubs">Assinantes atuais</label><input id="setSubs" name="subscribers" type="number" min="0" step="1" value="${s.subscribers}"></div>
+  <div class="field"><label for="setGoal">Meta de assinantes</label><input id="setGoal" name="subscriberGoal" type="number" min="1" step="1" value="${s.subscriberGoal}"></div>
+  <p class="muted" id="settingsPreview"></p>
+  <div class="actions"><button type="button" class="secondary" id="cancelSettings">Cancelar</button><button class="primary" id="saveSettings">Salvar plano</button></div></form>`);
  $("#cancelSettings").onclick=closeSheet;
- $("#settingsForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
-  state.settings={testCap:parseMoney(f.get("testCap")),testAvg:parseMoney(f.get("testAvg")),premiumPrice:parseMoney(f.get("premiumPrice")),
-   subscribers:Number(f.get("subscribers")||0),subscriberGoal:Number(f.get("subscriberGoal")||200)};
+ const capI=$("#setTestCap"),avgI=$("#setTestAvg"),priceI=$("#setPremium"),subsI=$("#setSubs"),goalI=$("#setGoal");
+ const intCheck=(input,label,min)=>()=>{const n=Number(input.value);
+  return input.value.trim()!==""&&Number.isInteger(n)&&n>=min?{ok:true}:{ok:false,msg:`${label} precisa ser inteiro de ${min} para cima.`}};
+ const updPreview=()=>{const price=parseMoney(priceI.value),subs=Number(subsI.value);
+  $("#settingsPreview").textContent=Number.isFinite(price)&&price>0&&Number.isInteger(subs)&&subs>=0
+   ?`Receita bruta simples: ${subs} × ${money(price)} = ${money(subs*price)}/mês.`:""};
+ [priceI,subsI].forEach(i=>i.addEventListener("input",updPreview));updPreview();
+ const validate=wireValidation([
+  {input:capI,check:()=>moneyCheck(capI,{label:"Teto mensal de testes"})},
+  {input:avgI,check:()=>moneyCheck(avgI,{label:"Valor médio de um teste"})},
+  {input:priceI,check:()=>moneyCheck(priceI,{label:"Preço do Premium"})},
+  {input:subsI,check:intCheck(subsI,"Assinantes atuais",0)},
+  {input:goalI,check:intCheck(goalI,"Meta de assinantes",1)}
+ ],$("#saveSettings"));
+ $("#settingsForm").onsubmit=e=>{e.preventDefault();if(!validate(true))return;
+  state.settings={testCap:parseMoney(capI.value),testAvg:parseMoney(avgI.value),premiumPrice:parseMoney(priceI.value),
+   subscribers:Number(subsI.value),subscriberGoal:Number(goalI.value)};
   save();closeSheet();render();toast("Plano ajustado")};
 }
 function download(name,content,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
@@ -414,10 +638,30 @@ function exportCsv(){
  const rows=[["data","tipo","area","categoria","descricao","valor"],...state.entries.map(e=>[e.date,e.kind,e.area,e.category,e.description||"",String(e.amount).replace(".",",")])];
  download("gestor-financeiro-extrato.csv",rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(";")).join("\n"),"text/csv;charset=utf-8");
 }
-function exportJson(){download("gestor-financeiro-backup.json",JSON.stringify(state,null,2),"application/json")}
+function lastBackupLabel(){
+ try{const v=localStorage.getItem("gestor-ultimo-backup");
+  if(!v)return "Nenhum backup JSON baixado neste navegador ainda.";
+  return "Último backup JSON neste navegador: "+new Date(v).toLocaleString("pt-BR")+".";
+ }catch{return ""}
+}
+function exportJson(){
+ download("gestor-financeiro-backup.json",JSON.stringify(state,null,2),"application/json");
+ try{localStorage.setItem("gestor-ultimo-backup",new Date().toISOString())}catch(e){}
+}
 function importJson(e){
  const file=e.target.files[0];if(!file)return;
  file.text().then(txt=>{try{const data=JSON.parse(txt);pushUndo();state={...blank(),...data,demo:false};save();render();toast("Backup importado",true)}catch{toast("Arquivo inválido")}});
+}
+function confirmDemo(){
+ const hasData=state.entries.length||state.bills.length||Object.values(state.boxes).some(v=>v>0);
+ openSheet("Ver demonstração?",`
+  <div class="confirm-box"><strong>Isso substitui seus dados atuais</strong>
+  <span>pelos valores de exemplo da demonstração${hasData?", apagando lançamentos, contas fixas e caixinhas que estão neste navegador":""}. Exporte um backup JSON antes se quiser voltar.</span></div>
+  <button type="button" class="secondary" id="backupBeforeDemo">Baixar backup JSON antes</button>
+  <div class="actions"><button type="button" class="secondary" id="cancelDemo">Cancelar</button><button type="button" class="danger" id="doDemo">Substituir pela demonstração</button></div>`);
+ $("#backupBeforeDemo").onclick=exportJson;
+ $("#cancelDemo").onclick=closeSheet;
+ $("#doDemo").onclick=()=>{closeSheet();loadDemo()};
 }
 function loadDemo(){
  pushUndo();const d=todayISO(),m=curMonth();
@@ -432,11 +676,11 @@ function loadDemo(){
  save();view="hoje";render();toast("Demonstração carregada",true);
 }
 $("#fab").onclick=()=>{
- openSheet("Lançar",`<div class="grid">
-  <button class="line-card" type="button" data-fab="income"><span class="line-icon casa">↓</span><span><h3>Renda</h3><p>Salário ou entrada</p></span><span>›</span></button>
-  <button class="line-card" type="button" data-fab="expense"><span class="line-icon vakaaly">↑</span><span><h3>Gasto</h3><p>Casa ou projeto</p></span><span>›</span></button>
-  <button class="line-card" type="button" data-fab="test"><span class="line-icon mesas">◎</span><span><h3>Comprar teste</h3><p>Com semáforo da regra</p></span><span>›</span></button>
-  <button class="line-card" type="button" data-fab="funded"><span class="line-icon mesas">◆</span><span><h3>Saque de Funded</h3><p>Reserva + reposição</p></span><span>›</span></button>
+ openSheet("Lançar",`<div class="grid fab-menu">
+  <button class="line-card fab-option" type="button" data-fab="income"><span class="line-icon income">↓</span><span class="fab-option-text"><h3>Renda</h3><p>Salário ou entrada</p></span><span class="entry-chevron" aria-hidden="true">›</span></button>
+  <button class="line-card fab-option" type="button" data-fab="expense"><span class="line-icon expense">↑</span><span class="fab-option-text"><h3>Gasto</h3><p>Casa ou projeto</p></span><span class="entry-chevron" aria-hidden="true">›</span></button>
+  <button class="line-card fab-option" type="button" data-fab="test"><span class="line-icon mesas">◎</span><span class="fab-option-text"><h3>Comprar teste</h3><p>Com semáforo da regra</p></span><span class="entry-chevron" aria-hidden="true">›</span></button>
+  <button class="line-card fab-option" type="button" data-fab="funded"><span class="line-icon income">◆</span><span class="fab-option-text"><h3>Saque de Funded</h3><p>Reserva + reposição</p></span><span class="entry-chevron" aria-hidden="true">›</span></button>
  </div>`);
  document.querySelectorAll("[data-fab]").forEach(b=>b.onclick=()=>quick(b.dataset.fab));
 };
@@ -478,6 +722,12 @@ document.querySelectorAll(".theme-toggle").forEach(b=>b.onclick=()=>{
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",syncThemeButtons);
 syncThemeButtons();
+let fabScrollTimer=null;
+addEventListener("scroll",()=>{
+ document.body.classList.add("scrolling");
+ clearTimeout(fabScrollTimer);
+ fabScrollTimer=setTimeout(()=>document.body.classList.remove("scrolling"),700);
+},{passive:true});
 render();
 requestAnimationFrame(()=>setTimeout(()=>{
   const sp=document.querySelector("#splash");
