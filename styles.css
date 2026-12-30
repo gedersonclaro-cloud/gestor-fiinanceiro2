@@ -415,3 +415,70 @@ body.scrolling .fab{transform:scale(.8);opacity:.82}
  .loss-card .mini-btn{width:100%}
  .assistant-questions .chip{flex:1 1 calc(50% - 9px);justify-content:flex-start}
 }
+
+/* Lote rápido visual 30/12/2026 — só aparência, sem regra/cálculo/dados */
+/* 1. Verde/vermelho só no sinal do valor no Extrato */
+.pos,.neg{color:var(--ink)}
+#view-extrato .entry-row .amount.pos{color:var(--green)}
+#view-extrato .entry-row .amount.neg{color:var(--red)}
+.hero.neg .hero-value{color:var(--ink)}
+.hero.neg .hero-sub strong{color:var(--amber)}
+.hero.neg .rhythm i{background:#FFB21E}
+.exception,.exception.ok{border-left-color:#FFB21E}
+.exception-icon,.exception.ok .exception-icon{background:var(--amber-soft);color:var(--amber)}
+.line-card[data-line="casa"]{border-left-color:var(--muted)}
+.line-card[data-line="mesas"],.line-card[data-line="vakaaly"]{border-left-color:#FFB21E}
+.line-icon.casa,.line-icon.income,.line-icon.expense{background:var(--surface2);color:var(--ink)}
+.line-icon.mesas,.line-icon.vakaaly{background:var(--amber-soft);color:var(--amber)}
+.quick span,.quick [data-quick="income"] span,.quick [data-quick="expense"] span{background:var(--surface2);color:var(--ink)}
+.quick [data-quick="test"] span,.quick [data-quick="funded"] span{background:var(--amber-soft);color:var(--amber)}
+.check b,.check.no b{background:var(--amber-soft);color:var(--amber)}
+.secondary.paid,.mini-btn.paid{background:var(--amber-soft);border-color:#FFB21E;color:var(--amber)}
+.assistant-freshness,.assistant-freshness.stale{border-left-color:#FFB21E;background:var(--amber-soft)}
+.pill.green,.pill.red{background:var(--surface2);color:var(--ink)}
+.progress.red i{background:#FFB21E}
+/* 2. Respiro inferior: o + nunca cobre o fim da tela */
+html{scroll-padding-bottom:calc(var(--fab-bottom) + var(--fab-size) + 56px)}
+.main{padding-bottom:calc(var(--fab-bottom) + var(--fab-size) + 56px)}
+.view{padding-bottom:8px}
+@media (min-width:900px){.main{padding-bottom:156px}}
+/* 3. Barrinha do herói rotulada + chevron no botão */
+.hero-bar-label{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;font-weight:700;margin-top:20px;font-variant-numeric:tabular-nums}
+.hero .rhythm{margin-top:7px}
+.hero-meta-month{margin-top:10px}
+.link-btn{display:inline-flex;align-items:center;gap:5px}
+.link-btn .lucide{width:18px;height:18px}
+/* 4. Desabilitado de verdade em cinza prata */
+button:disabled,.primary:disabled,.secondary:disabled,.danger:disabled,.mini-btn:disabled,.chip:disabled{
+  background:var(--surface2);color:var(--muted);border:1px solid var(--line);
+  opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
+input:disabled,select:disabled,textarea:disabled{background:var(--surface2);color:var(--muted);cursor:not-allowed}
+/* 5. Título discreto da tela atual ao lado do hambúrguer */
+.view-title{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.topbar{gap:10px}
+@media (max-width:560px){
+  .view-title{font-size:15.5px}
+  .month-picker{gap:3px;padding:4px}
+  .month-picker button{width:34px;height:34px}
+  .month-picker strong{min-width:70px;font-size:12px}
+  .theme-btn{width:44px;height:44px}
+}
+/* 6. Gaveta sem vazio morto, X dentro, foco suave */
+.brand{width:100%;min-width:0}
+.brand>div{flex:1 1 auto;min-width:0}
+.brand strong,.brand small{overflow:hidden;text-overflow:ellipsis}
+.drawer-close{margin-left:0}
+body .side-nav button:focus-visible{outline:2px solid rgba(255,178,30,.55);outline-offset:-2px}
+@media (max-width:899px){
+  .side-foot{margin-top:26px;padding-top:18px;border-top:1px solid #37343C;width:100%}
+}
+/* 7. Toast Preto Veludo/Prata, fora do caminho do + e dos botões */
+.toast{left:calc(16px + var(--safe-left));right:auto;transform:none;max-width:calc(100vw - 112px);
+  background:#18151D;color:#D8D5DE;border:1px solid #37343C;animation:toastUpLeft 280ms var(--ease)}
+@keyframes toastUpLeft{from{transform:translateY(14px);opacity:0}}
+.toast-check{background:#FFB21E;color:#18151D}
+.toast button{background:#FFB21E;color:#18151D}
+@media (min-width:900px){.toast{left:288px;max-width:min(520px,calc(100vw - 420px))}}
+
+:root[data-theme="dark"] button:disabled,:root[data-theme="light"] button:disabled{color:var(--muted)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button:disabled{color:var(--muted)}}

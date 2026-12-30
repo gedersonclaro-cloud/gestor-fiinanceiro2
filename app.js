@@ -75,10 +75,11 @@ function animateHero(){
   heroAnim=requestAnimationFrame(step);
 }
 const navItems=[["hoje","house","Hoje"],["assistente","bot-message-square","Assistente"],["caixinhas","boxes","Caixinhas"],["extrato","receipt-text","Extrato"],["revisao","clipboard-check","Revisão"]];
+function scrollTopNow(){const h=document.documentElement,prev=h.style.scrollBehavior;h.style.scrollBehavior="auto";window.scrollTo(0,0);h.scrollTop=0;document.body.scrollTop=0;h.style.scrollBehavior=prev}
 function renderNav(){
   const html=navItems.map(([id,iconName,label])=>`<button type="button" data-view="${id}" class="${view===id?"active":""}"><span class="nav-icon">${icon(iconName)}</span>${label}</button>`).join("");
   $("#sideNav").innerHTML=html;
-  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;closeDrawer();render()});
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;closeDrawer();render();scrollTopNow()});
 }
 function exception(t){
   const unpaid=t.billsDue.filter(b=>!state.paid[curMonth()+":"+b.id]);
@@ -106,11 +107,11 @@ function renderHoje(){
     <div class="hero-label">Sobra segura do mês</div>
     <div class="hero-value" id="heroValue" data-value="${t.safe}">${money(t.safe)}</div>
     <div class="hero-sub">≈ <strong>${money(t.perDay)}</strong> por dia nos próximos ${t.daysLeft} dias</div>
-    <div class="rhythm" aria-hidden="true"><i style="width:${t.income?Math.max(0,Math.min(100,t.safe/t.income*100)):0}%"></i></div>
+    <div class="hero-bar-label"><span>Sobra sobre o que entrou</span><span>${t.income?Math.max(0,Math.min(100,Math.round(t.safe/t.income*100))):0}%</span></div>
+    <div class="rhythm" role="progressbar" aria-label="Sobra sobre o que entrou" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${t.income?Math.max(0,Math.min(100,Math.round(t.safe/t.income*100))):0}"><i style="width:${t.income?Math.max(0,Math.min(100,t.safe/t.income*100)):0}%"></i></div>
     <div class="hero-meta"><span>Entrou ${money(t.income)}</span><span>Contas ${money(t.billsTotal)}</span></div>
-    <div class="month-progress" aria-hidden="true"><i style="width:${monthProgress()}%"></i></div>
-    <div class="hero-meta"><span>Mês ${Math.round(monthProgress())}% percorrido</span><span>${t.daysLeft} dia${t.daysLeft>1?"s":""} restantes</span></div>
-    <button class="link-btn" type="button" id="howSafe">Como cheguei aqui</button>
+    <div class="hero-meta hero-meta-month"><span>Mês ${Math.round(monthProgress())}% percorrido</span><span>${t.daysLeft} dia${t.daysLeft>1?"s":""} restantes</span></div>
+    <button class="link-btn" type="button" id="howSafe">Como cheguei aqui ${icon("chevron-right")}</button>
    </section>
    <div class="exception ${ex.ok?"ok":""}"><span class="exception-icon">${icon(ex.ok?"shield-check":"triangle-alert")}</span><p><strong>${ex.title}</strong><br><small>${ex.sub}</small></p></div>
    <div class="quick">
@@ -145,7 +146,7 @@ function renderHoje(){
  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>quick(b.dataset.quick));
  document.querySelectorAll("[data-line]").forEach(b=>b.onclick=()=>lineDetail(b.dataset.line));
  $("#canTest").onclick=canTest;
- $("#openAssistant").onclick=()=>{view="assistente";render()};
+ $("#openAssistant").onclick=()=>{view="assistente";render();scrollTopNow()};
  animateHero();
 }
 function lineDetail(area){
@@ -1032,7 +1033,7 @@ function loadDemo(){
   bills:[{id:"demo-aluguel",name:"Aluguel (exemplo)",amount:800,dueDay:10,active:true},{id:"demo-internet",name:"Internet (exemplo)",amount:120,dueDay:15,active:true}],
   paid:{},boxes:{reserva:1500,giro:570,vakaaly:100},
   settings:{testCap:400,testAvg:190,premiumPrice:29.9,subscribers:0,subscriberGoal:200}};
- save();view="hoje";render();toast("Demonstração carregada",true);
+ save();view="hoje";render();scrollTopNow();toast("Demonstração carregada",true);
 }
 $("#fab").onclick=()=>{
  openSheet("Lançar",`<div class="grid fab-menu">
@@ -1057,7 +1058,7 @@ function confirmReset(){
  $("#backupBeforeReset").onclick=exportJson;
  $("#cancelReset").onclick=closeSheet;
  $("#resetWord").oninput=e=>{$("#doReset").disabled=e.target.value.trim()!=="ZERAR"};
- $("#doReset").onclick=()=>{pushUndo();state=blank();save();closeSheet();render();toast("Começando do zero",true)};
+ $("#doReset").onclick=()=>{pushUndo();state=blank();save();closeSheet();render();scrollTopNow();toast("Começando do zero",true)};
 }
 $("#clearDemo").onclick=confirmReset;
 function effectiveTheme(){
