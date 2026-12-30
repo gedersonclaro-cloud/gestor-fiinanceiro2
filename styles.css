@@ -482,3 +482,40 @@ body .side-nav button:focus-visible{outline:2px solid rgba(255,178,30,.55);outli
 
 :root[data-theme="dark"] button:disabled,:root[data-theme="light"] button:disabled{color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button:disabled{color:var(--muted)}}
+
+/* Card Vakaaly azul metálico 30/12/2026 — azul só nesta área */
+.line-card[data-line="vakaaly"],.card.vakaaly-card{
+  position:relative;overflow:hidden;color:#FFFFFF;
+  border-color:rgba(42,85,232,.58);border-left-color:#2A55E8;
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.04) 59%,transparent 70%),
+    linear-gradient(135deg,#3560E8 0%,#2A55E8 36%,#1E3FA8 72%,#2E3440 135%);
+  box-shadow:0 12px 30px rgba(42,85,232,.28),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(46,52,64,.35)}
+.line-card[data-line="vakaaly"]:hover,.card.vakaaly-card:hover{box-shadow:0 16px 38px rgba(42,85,232,.34),inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(46,52,64,.35)}
+.line-card[data-line="vakaaly"] h3,.line-card[data-line="vakaaly"] .line-value,
+.card.vakaaly-card h2,.card.vakaaly-card strong{color:#FFFFFF}
+.line-card[data-line="vakaaly"] p,.line-card[data-line="vakaaly"] .line-value small,
+.card.vakaaly-card .muted{color:rgba(255,255,255,.86)}
+.line-icon.vakaaly{background:#E6E4E1;color:#2E3440;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 6px 16px rgba(18,32,84,.28)}
+.prumo-icon{display:block;width:30px;height:30px;flex:0 0 auto}
+.card.vakaaly-card .pill{background:rgba(230,228,225,.96);color:#2E3440;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 6px 16px rgba(18,32,84,.24)}
+.card.vakaaly-card .pill .prumo-icon{width:20px;height:20px}
+.card.vakaaly-card .secondary{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.52);color:#FFFFFF}
+.card.vakaaly-card .secondary:hover{background:rgba(255,255,255,.22)}
+.card.vakaaly-card button:disabled{background:var(--surface2);border:1px solid var(--line);color:var(--muted);box-shadow:none;cursor:not-allowed}
+:root[data-theme="dark"] .line-card[data-line="vakaaly"],
+:root[data-theme="dark"] .card.vakaaly-card{
+  border-color:rgba(121,155,255,.46);border-left-color:#2A55E8;
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+    linear-gradient(135deg,#2449C9 0%,#1E3FA8 42%,#2E3440 125%);
+  box-shadow:0 14px 34px rgba(20,48,140,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.38)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .line-card[data-line="vakaaly"],
+  :root:not([data-theme="light"]) .card.vakaaly-card{
+    border-color:rgba(121,155,255,.46);border-left-color:#2A55E8;
+    background:
+      linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+      linear-gradient(135deg,#2449C9 0%,#1E3FA8 42%,#2E3440 125%);
+    box-shadow:0 14px 34px rgba(20,48,140,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.38)}
+}
