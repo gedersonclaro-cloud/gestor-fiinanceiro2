@@ -28,6 +28,9 @@ function icon(name,cls=""){const parts=LUCIDE[name]||LUCIDE.info;
  return `<svg class="lucide ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${parts.map(([tag,attrs])=>`<${tag} ${Object.entries(attrs).map(([k,v])=>`${k}="${v}"`).join(" ")}/>`).join("")}</svg>`}
 /* Ícone oficial Prumo do Vakaaly, desenho incorporado sem arquivo externo. */
 function prumoIcon(cls=""){return `<svg class="prumo-icon ${cls}" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M6 6 L20 34 L34 6 L27 6 L20 21 L13 6 Z" fill="#2E3440"/><rect x="18.6" y="4" width="2.8" height="9" rx="1.4" fill="#2A55E8"/><circle cx="20" cy="17" r="3" fill="#2A55E8"/></svg>`}
+/* Logo de trade aprovada: candles normais verde/vermelho sem seta, SVG inline. */
+function tradeLogoIcon(cls=""){const c=(x,y,h,fill)=>`<line x1="${x+3}" y1="${y-5}" x2="${x+3}" y2="${y+h+5}" stroke="#D8B36A" stroke-width="1.6" stroke-linecap="round"/><rect x="${x}" y="${y}" width="6" height="${h}" rx=".8" fill="${fill}" stroke="#D8B36A" stroke-width="1.1"/><rect x="${x+1.4}" y="${y+1.2}" width="1.5" height="${h-2.4}" rx=".7" fill="rgba(255,255,255,.38)"/>`;
+ return `<svg class="trade-logo-icon ${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${c(3,25,14,"#C1272D")}${c(12,20,14,"#1E9E5A")}${c(21,16,13,"#C1272D")}${c(30,11,15,"#1E9E5A")}${c(39,6,15,"#22B573")}</svg>`}
 function curMonth(){return `${cursor.getFullYear()}-${pad2(cursor.getMonth()+1)}`}
 function monthEntries(){return state.entries.filter(e=>monthKey(e.date)===curMonth())}
 function sum(list){return list.reduce((a,e)=>a+Number(e.amount||0),0)}
@@ -94,7 +97,7 @@ function exception(t){
 }
 function line(area,iconName,title,sub,value,detail){
  return `<button class="line-card" type="button" data-line="${area}">
-  <span class="line-icon ${area}">${area==="vakaaly"?prumoIcon():icon(iconName)}</span>
+  <span class="line-icon ${area}">${area==="vakaaly"?prumoIcon():area==="mesas"?tradeLogoIcon():icon(iconName)}</span>
   <span><h3>${title}</h3><p>${sub}</p></span>
   <span class="line-value">${value}<small>${detail}</small></span></button>`;
 }
@@ -185,7 +188,7 @@ function lineDetail(area){
     <div class="row"><span>Saques de Funded no mês</span><strong class="amount pos">${money(t.funded)}</strong></div>
     <p class="muted">Método: caixa para pelo menos 5 testes, 2–3 Funded + 1 desafio ativo, risco maior no teste e menor na Funded.</p>
     <div class="loss-box" id="lossBox"></div>
-    <div class="actions"><button class="secondary" id="sheetTest">${icon("target")}Comprar teste</button><button class="primary" id="sheetFunded">${icon("hand-coins")}Registrar saque</button></div>`);
+    <div class="actions"><button class="secondary" id="sheetTest">${icon("target")}Comprar teste</button><button class="primary" id="sheetFunded">${icon("hand-coins")}Registrar saque</button></div>`,"mesas");
    renderLossBox($("#lossBox"),()=>lineDetail("mesas"));
    $("#sheetTest").onclick=()=>quick("test"); $("#sheetFunded").onclick=()=>quick("funded");
  }
@@ -196,7 +199,7 @@ function lineDetail(area){
     <div class="row"><span>Assinantes Premium</span><strong>${state.settings.subscribers} de ${state.settings.subscriberGoal}</strong></div>
     <div class="progress"><i style="width:${Math.min(100,state.settings.subscribers/state.settings.subscriberGoal*100)}%"></i></div>
     <p class="muted">Receita bruta atual pela conta simples: ${money(gross)}/mês, antes de taxas e impostos. Meta de ${state.settings.subscriberGoal} assinantes é referência, não promessa.</p>
-    <div class="actions"><button class="secondary" id="vakCost">${icon("circle-arrow-up")}Custo do Vakaaly</button><button class="primary" id="vakIncome">${icon("circle-arrow-down")}Receita do Vakaaly</button></div>`);
+    <div class="actions"><button class="secondary" id="vakCost">${icon("circle-arrow-up")}Custo do Vakaaly</button><button class="primary" id="vakIncome">${icon("circle-arrow-down")}Receita do Vakaaly</button></div>`,"vakaaly");
    $("#vakCost").onclick=()=>entryForm({kind:"expense",area:"vakaaly",category:"Custo do Vakaaly"});
    $("#vakIncome").onclick=()=>entryForm({kind:"income",area:"vakaaly",category:"Receita do Vakaaly"});
  }
@@ -558,7 +561,7 @@ function renderCaixinhas(){
   ["giro","target","Giro de Testes","Caixa separada para desafios de mesa",`${state.settings.testAvg?Math.floor(state.boxes.giro/state.settings.testAvg):0} de 5 testes cobertos`],
   ["vakaaly","gem","Vakaaly","Domínio, e-mail e custos do projeto","Projeto não mistura com casa"]];
  $("#view-caixinhas").innerHTML=`<div class="grid three">${boxes.map(([id,ic,name,sub,detail])=>`
-  <section class="card ${id==="vakaaly"?"vakaaly-card":""}" data-box-card="${id}"><span class="pill">${id==="vakaaly"?prumoIcon():icon(ic)}${name}</span><h2 style="font-size:34px;margin:14px 0 4px">${money(state.boxes[id])}</h2>
+  <section class="card ${id==="vakaaly"?"vakaaly-card":id==="giro"?"mesas-card":""}" data-box-card="${id}"><span class="pill">${id==="vakaaly"?prumoIcon():id==="giro"?tradeLogoIcon():icon(ic)}${name}</span><h2 style="font-size:34px;margin:14px 0 4px">${money(state.boxes[id])}</h2>
   <p class="muted">${sub}</p><p><strong>${detail}</strong></p>
   <div class="actions"><button class="secondary" data-box-out="${id}" ${state.boxes[id]>0?"":'disabled title="Sem saldo para retirar"'}>${icon("circle-arrow-up")}Retirar</button><button class="primary" data-box-in="${id}">${icon("piggy-bank")}Guardar</button></div></section>`).join("")}</div>
   <section class="card" style="margin-top:14px"><h3>Divisão da sobra em cascata</h3>
@@ -699,8 +702,8 @@ $("#menuBtn").onclick=()=>document.body.classList.contains("drawer-open")?closeD
 $("#drawerClose").onclick=closeDrawer;
 $("#drawerBackdrop").onclick=closeDrawer;
 matchMedia("(min-width:900px)").addEventListener?.("change",e=>{if(e.matches)closeDrawer()});
-function openSheet(title,html){$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheetBackdrop").hidden=false;bindMoneyInputs($("#sheetBody"))}
-function closeSheet(){$("#sheetBackdrop").hidden=true}
+function openSheet(title,html,theme=""){const sheet=document.querySelector(".sheet");sheet.classList.remove("sheet-vakaaly","sheet-mesas");if(theme)sheet.classList.add("sheet-"+theme);$("#sheetTitle").innerHTML=theme?`<span class="sheet-title-icon">${theme==="vakaaly"?prumoIcon():tradeLogoIcon()}</span><span>${esc(title)}</span>`:esc(title);$("#sheetBody").innerHTML=html;$("#sheetBackdrop").hidden=false;bindMoneyInputs($("#sheetBody"))}
+function closeSheet(){$("#sheetBackdrop").hidden=true;document.querySelector(".sheet").classList.remove("sheet-vakaaly","sheet-mesas")}
 $("#sheetClose").onclick=closeSheet;
 $("#sheetBackdrop").addEventListener("click",e=>{if(e.target.id==="sheetBackdrop")closeSheet()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeDrawer();closeSheet()}});

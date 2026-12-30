@@ -519,3 +519,89 @@ body .side-nav button:focus-visible{outline:2px solid rgba(255,178,30,.55);outli
       linear-gradient(135deg,#2449C9 0%,#1E3FA8 42%,#2E3440 125%);
     box-shadow:0 14px 34px rgba(20,48,140,.42),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.38)}
 }
+
+/* Card Mesas/Giro verde metálico + folhas Vakaaly/Mesas 30/12/2026 */
+.trade-logo-icon{display:block;width:34px;height:34px;flex:0 0 auto}
+.line-card[data-line="mesas"],.card.mesas-card{
+  position:relative;overflow:hidden;color:#FFFFFF;
+  border-color:rgba(20,122,82,.58);border-left-color:#147A52;
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.04) 59%,transparent 70%),
+    linear-gradient(135deg,#147A52 0%,#0E6B47 38%,#0A4D36 74%,#062E22 135%);
+  box-shadow:0 12px 30px rgba(14,107,71,.30),inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(4,31,23,.38)}
+.line-card[data-line="mesas"]:hover,.card.mesas-card:hover{box-shadow:0 16px 38px rgba(14,107,71,.36),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(4,31,23,.38)}
+.line-card[data-line="mesas"] h3,.line-card[data-line="mesas"] .line-value,
+.card.mesas-card h2,.card.mesas-card strong{color:#FFFFFF}
+.line-card[data-line="mesas"] p,.line-card[data-line="mesas"] .line-value small,
+.card.mesas-card .muted{color:rgba(255,255,255,.88)}
+.line-icon.mesas{background:#18151D;color:#FFFFFF;box-shadow:inset 0 0 0 1px rgba(216,179,106,.45),inset 0 1px 0 rgba(255,255,255,.18),0 6px 16px rgba(4,31,23,.34)}
+.card.mesas-card .pill{background:rgba(24,21,29,.94);color:#FFFFFF;border:1px solid rgba(216,179,106,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 16px rgba(4,31,23,.28)}
+.card.mesas-card .pill .trade-logo-icon{width:22px;height:22px}
+.card.mesas-card .secondary{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.52);color:#FFFFFF}
+.card.mesas-card .secondary:hover{background:rgba(255,255,255,.22)}
+.card.mesas-card button:disabled{background:var(--surface2);border:1px solid var(--line);color:var(--muted);box-shadow:none;cursor:not-allowed}
+:root[data-theme="dark"] .line-card[data-line="mesas"],
+:root[data-theme="dark"] .card.mesas-card{
+  border-color:rgba(69,201,138,.42);border-left-color:#147A52;
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+    linear-gradient(135deg,#0B5C3F 0%,#08452F 44%,#041F17 128%);
+  box-shadow:0 14px 34px rgba(4,42,29,.48),inset 0 1px 0 rgba(255,255,255,.20),inset 0 -1px 0 rgba(0,0,0,.40)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .line-card[data-line="mesas"],
+  :root:not([data-theme="light"]) .card.mesas-card{
+    border-color:rgba(69,201,138,.42);border-left-color:#147A52;
+    background:
+      linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+      linear-gradient(135deg,#0B5C3F 0%,#08452F 44%,#041F17 128%);
+    box-shadow:0 14px 34px rgba(4,42,29,.48),inset 0 1px 0 rgba(255,255,255,.20),inset 0 -1px 0 rgba(0,0,0,.40)}
+}
+
+/* Folhas de detalhe na cor do card: Vakaaly azul, Mesas verde */
+.sheet.sheet-vakaaly,.sheet.sheet-mesas{color:#FFFFFF}
+.sheet.sheet-vakaaly{
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.04) 59%,transparent 70%),
+    linear-gradient(150deg,#3560E8 0%,#2A55E8 38%,#1E3FA8 76%,#2E3440 140%)}
+.sheet.sheet-mesas{
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.04) 59%,transparent 70%),
+    linear-gradient(150deg,#147A52 0%,#0E6B47 40%,#0A4D36 78%,#062E22 140%)}
+:root[data-theme="dark"] .sheet.sheet-vakaaly{
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+    linear-gradient(150deg,#2449C9 0%,#1E3FA8 46%,#2E3440 132%)}
+:root[data-theme="dark"] .sheet.sheet-mesas{
+  background:
+    linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+    linear-gradient(150deg,#0B5C3F 0%,#08452F 48%,#041F17 134%)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .sheet.sheet-vakaaly{
+    background:
+      linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+      linear-gradient(150deg,#2449C9 0%,#1E3FA8 46%,#2E3440 132%)}
+  :root:not([data-theme="light"]) .sheet.sheet-mesas{
+    background:
+      linear-gradient(115deg,transparent 0 42%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.03) 59%,transparent 70%),
+      linear-gradient(150deg,#0B5C3F 0%,#08452F 48%,#041F17 134%)}
+}
+.sheet-vakaaly .sheet-handle,.sheet-mesas .sheet-handle{background:rgba(255,255,255,.45)}
+.sheet-vakaaly .sheet-head h2,.sheet-mesas .sheet-head h2{color:#FFFFFF;display:flex;align-items:center;gap:12px;min-width:0}
+.sheet-title-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;flex:0 0 auto;background:#18151D;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 6px 16px rgba(0,0,0,.28)}
+.sheet-vakaaly .sheet-title-icon{background:#E6E4E1}
+.sheet-title-icon .prumo-icon,.sheet-title-icon .trade-logo-icon{width:32px;height:32px}
+.sheet-vakaaly .sheet-head button,.sheet-mesas .sheet-head button{background:rgba(255,255,255,.16);color:#FFFFFF;border:1px solid rgba(255,255,255,.35)}
+.sheet-vakaaly .muted,.sheet-mesas .muted,.sheet-vakaaly .small,.sheet-mesas .small{color:rgba(255,255,255,.88)}
+.sheet-vakaaly .row,.sheet-mesas .row{border-bottom-color:rgba(255,255,255,.24);color:#FFFFFF}
+.sheet-vakaaly .amount,.sheet-mesas .amount,.sheet-vakaaly strong,.sheet-mesas strong{color:#FFFFFF}
+.sheet-vakaaly .progress,.sheet-mesas .progress{background:rgba(255,255,255,.22)}
+.sheet-vakaaly .progress i,.sheet-mesas .progress i{background:#FFB21E}
+.sheet-vakaaly .secondary,.sheet-mesas .secondary{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.52);color:#FFFFFF}
+.sheet-vakaaly .secondary:hover,.sheet-mesas .secondary:hover{background:rgba(255,255,255,.22)}
+.sheet-vakaaly button:disabled,.sheet-mesas button:disabled{background:var(--surface2);border:1px solid var(--line);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.sheet.sheet-vakaaly .actions{background:rgba(30,63,168,.94);border-top-color:rgba(255,255,255,.24);border-radius:16px 16px 0 0;padding-left:8px;padding-right:8px}
+.sheet.sheet-mesas .actions{background:rgba(8,69,47,.94);border-top-color:rgba(255,255,255,.24);border-radius:16px 16px 0 0;padding-left:8px;padding-right:8px}
+.sheet-mesas .loss-card{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.32);color:#FFFFFF}
+.sheet-mesas .loss-card.active{border-color:#FFB21E;background:rgba(255,178,30,.18)}
+.sheet-mesas .loss-icon{background:rgba(24,21,29,.55);color:#FFB21E}
+.sheet-mesas .mini-btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.52);color:#FFFFFF}
